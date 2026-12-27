@@ -1,5 +1,5 @@
 // Bringing data in (an old resume, LinkedIn), backups, and publishing a public copy of the vault to a portfolio repository.
-import { $, $$, api, app, busy, debounce, dialog, field, fill, html, onAction, readBase64, run, saveFile, saved, toast, when } from "./core.js";
+import { $, $$, api, app, busy, debounce, dialog, field, fill, html, icon, onAction, readBase64, run, saveFile, saved, toast, when } from "./core.js";
 
 const NAMES = {
   projects: "projects", experiences: "experience", education: "education", skills: "skills", patents_certifications: "certifications",
@@ -12,7 +12,7 @@ const LABEL = { new: "New", changed: "Changed", duplicate: "In your vault" };
 function found(items) {
   const groups = {};
   for (const item of items) (groups[item.section] ||= []).push(item);
-  return Object.entries(groups).map(([section, entries]) => html`<h3 class="cap">${nameOf(section)}</h3><ul class="picker">${entries.map((i) => html`<li><label><input type="checkbox" value="${i.key}" ${i.status === "new" ? html`checked` : ""} ${i.status === "duplicate" ? html`disabled` : ""}>
+  return Object.entries(groups).map(([section, entries]) => html`<h3 >${nameOf(section)}</h3><ul class="picker">${entries.map((i) => html`<li><label><input type="checkbox" value="${i.key}" ${i.status === "new" ? html`checked` : ""} ${i.status === "duplicate" ? html`disabled` : ""}>
     <span><b>${i.label}</b> <small class="tag ${i.status}">${LABEL[i.status]}</small><small>${i.detail}</small>${(i.bullets || []).map((b) => html`<small>• ${b}</small>`)}${Object.entries(i.changes || {}).map(([name, [from, to]]) => html`<small>${name}: ${from || "empty"} becomes ${to}</small>`)}</span></label></li>`)}</ul>`);
 }
 
@@ -20,7 +20,7 @@ function found(items) {
 export function importResume() {
   let preview;
   const box = dialog({
-    title: "📄 Import a resume or profile", wide: true,
+    title: "Import a resume or profile", wide: true,
     body: html`<p>Upload a resume you already have, or paste its text. A copied LinkedIn profile, or LinkedIn’s “Save to PDF” file, works too.</p>${when(app.status.is_sample, html`<p class="note">The sample person is removed when you import.</p>`)}
       <label class="field"><span>PDF, Word or text file</span><input type="file" id="resume-file" accept=".pdf,.docx,.txt,.md"></label>
       <label class="field"><span>Or paste the text</span><textarea id="resume-text" rows="6" placeholder="Experience&#10;Backend Engineer, Contoso   Jul 2023 – Present&#10;• Built …"></textarea></label>
@@ -81,14 +81,14 @@ export async function keepBrowserCopy() {
 export function openBackup() {
   const kept = readCopy();
   const box = dialog({
-    title: "📥 Sync and back up", wide: true,
-    body: html`<section class="block"><h3>1. Save a backup</h3><p class="quiet">Your vault, applications and saved resumes in one file. AI keys are not included.</p>
-        <div class="row wrap"><a class="button main" href="/api/backup?download=true" download>⬇ Download backup</a><button type="button" data-do="copyJson">📋 Copy as text</button></div></section>
-      <section class="block"><h3>2. Bring it back, here or on another device</h3><p class="quiet">Takes a backup, a vault file or a JSON Resume file. It replaces the vault. Applications and saved resumes are added to those already here.</p>
+    title: "Back up and sync", wide: true,
+    body: html`<section class="block"><h3>Save a backup</h3><p class="quiet">Your vault, applications and saved resumes in one file. AI keys are not included.</p>
+        <div class="row wrap"><a class="button main" href="/api/backup?download=true" download>${icon("download")} Download backup</a><button type="button" data-do="copyJson">Copy as text</button></div></section>
+      <section class="block"><h3>Bring it back, here or on another device</h3><p class="quiet">Takes a backup, a vault file or a JSON Resume file. It replaces the vault. Applications and saved resumes are added to those already here.</p>
         <label class="field"><span>Choose a file</span><input type="file" id="backup-file" accept=".json,application/json"></label>
         <label class="field"><span>Or paste the text</span><textarea id="backup-text" rows="4" placeholder='{"vault": …}'></textarea></label>
         <div><button type="button" data-do="paste">Restore from pasted text</button></div></section>
-      <section class="block"><h3>3. Copy in this browser</h3><p class="quiet">${kept ? `Last saved ${new Date(kept.at).toLocaleString()}. ` : ""}Used automatically if the server loses your vault, as free hosts do. Turn it off on a shared computer.</p>
+      <section class="block"><h3>Copy in this browser</h3><p class="quiet">${kept ? `Last saved ${new Date(kept.at).toLocaleString()}. ` : ""}Used automatically if the server loses your vault, as free hosts do. Turn it off on a shared computer.</p>
         <div class="row wrap"><label class="check"><input type="checkbox" id="keep-copy" ${copyWanted() ? html`checked` : ""}> Keep a copy in this browser</label>${when(kept, html`<button type="button" data-do="fromBrowser">Restore this copy</button>`)}</div></section>`,
   });
   const take = async (text) => {

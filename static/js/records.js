@@ -5,22 +5,22 @@ import * as builder from "./builder.js";
 const text = (label, name, options) => ({ label, name, ...options });
 const extra = [text("Title", "title", { required: true }), text("Details", "details"), text("Date", "date"), text("Link", "url", { type: "url" })];
 export const SECTIONS = {
-  projects: { title: "Projects", one: "project", emoji: "📁", tone: "indigo", bullets: true, name: (i) => i.title, sub: (i) => [i.context],
+  projects: { title: "Projects", one: "project", bullets: true, name: (i) => i.title, sub: (i) => [i.context],
     fields: [text("Title", "title", { required: true }), text("Context", "context", { placeholder: "Course project, open source, competition" }), text("Repository link", "github_url", { type: "url" })] },
-  experiences: { title: "Experience", one: "experience", emoji: "🏢", tone: "green", bullets: true, name: (i) => i.role, sub: (i) => [i.company, i.duration, i.location],
+  experiences: { title: "Experience", one: "experience", bullets: true, name: (i) => i.role, sub: (i) => [i.company, i.duration, i.location],
     fields: [text("Role", "role", { required: true }), text("Company", "company", { required: true }), text("Dates", "duration", { placeholder: "Jul 2023 – Present" }), text("Location", "location")] },
-  education: { title: "Education", one: "education", emoji: "🎓", tone: "blue", name: (i) => i.institution, sub: (i) => [i.degree, i.duration, i.gpa],
+  education: { title: "Education", one: "education", name: (i) => i.institution, sub: (i) => [i.degree, i.duration, i.gpa],
     fields: [text("Institution", "institution", { required: true }), text("Degree", "degree"), text("Dates", "duration"), text("Grade", "gpa", { placeholder: "3.8 / 4.0" }), text("Location", "location")] },
-  patents_certifications: { title: "Patents & certifications", one: "patent or certification", emoji: "📜", tone: "amber", name: (i) => i.title, sub: (i) => [i.type, i.details],
+  patents_certifications: { title: "Patents & certifications", one: "patent or certification", name: (i) => i.title, sub: (i) => [i.type, i.details],
     fields: [text("Type", "type", { placeholder: "Certification or Patent" }), ...extra] },
-  pors_achievements: { title: "Leadership & achievements", one: "leadership role or achievement", emoji: "🏆", tone: "rose", name: (i) => i.title, sub: (i) => [i.details], fields: extra },
-  awards_medals: { title: "Awards", one: "award", emoji: "🎖️", tone: "amber", name: (i) => i.title, sub: (i) => [i.details], fields: extra },
-  other: { title: "Your own sections", one: "entry in your own section", emoji: "✨", tone: "cyan", name: (i) => i.title, sub: (i) => [i.section, i.details],
+  pors_achievements: { title: "Leadership & achievements", one: "leadership role or achievement", name: (i) => i.title, sub: (i) => [i.details], fields: extra },
+  awards_medals: { title: "Awards", one: "award", name: (i) => i.title, sub: (i) => [i.details], fields: extra },
+  other: { title: "Your own sections", one: "entry in your own section", name: (i) => i.title, sub: (i) => [i.section, i.details],
     fields: [text("Section heading", "section", { required: true, placeholder: "Languages, Publications, Volunteering", list: "section-names" }), ...extra] },
 };
 export const GROUPS = {
-  skills: { title: "Skills", one: "skill group", emoji: "🏷️", tone: "cyan", entries: "Skills", placeholder: "Programming" },
-  coursework: { title: "Coursework", one: "coursework group", emoji: "📚", tone: "violet", entries: "Courses", placeholder: "Mathematics" },
+  skills: { title: "Skills", one: "skill group", entries: "Skills", placeholder: "Programming" },
+  coursework: { title: "Coursework", one: "coursework group", entries: "Courses", placeholder: "Mathematics" },
 };
 export const KINDS = { ...SECTIONS, ...GROUPS };
 export const DETAILS = [["Full name", "name"], ["Headline", "headline"], ["Email", "email", "email"], ["Phone", "phone", "tel"], ["Location", "location"], ["LinkedIn", "linkedin", "url"], ["GitHub", "github", "url"], ["Website", "website", "url"]];
@@ -91,7 +91,7 @@ export async function saveAndPlace(kind, id, values) {
 
 export function editRecord(kind, id = "") {
   const spec = KINDS[kind];
-  dialog({ title: `${spec.emoji} ${id ? "Edit" : "Add"} ${spec.one}`, wide: true, body: html`${formFor(kind, id)}${when(!id, onResumeCheck)}`, submit: id ? "Save" : "Save to vault", onSubmit: (values) => saveAndPlace(kind, id, values) });
+  dialog({ title: `${id ? "Edit" : "Add"} ${spec.one}`, wide: true, body: html`${formFor(kind, id)}${when(!id, onResumeCheck)}`, submit: id ? "Save" : "Save to vault", onSubmit: (values) => saveAndPlace(kind, id, values) });
 }
 
 export async function deleteRecord(kind, id) {
@@ -103,7 +103,7 @@ export async function deleteRecord(kind, id) {
 export function editDetails() {
   const info = app.vault.personal_info;
   const box = dialog({
-    title: "👤 Your details", wide: true,
+    title: "Your details", wide: true,
     body: html`<div class="pair">${DETAILS.map(([label, name, type = "text"]) => field(label, name, plain(info[name]), { type, ...(name === "headline" ? { placeholder: "Backend Engineer, 5 years in logistics" } : {}) }))}</div>
       ${field("Summary", "summary", plain(info.summary), { rows: 3, hint: "Optional. One or two sentences shown at the top of every resume, unless you change it there." })}`,
     submit: "Save",

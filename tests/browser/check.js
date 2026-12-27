@@ -23,22 +23,25 @@ const settled = async () => { await page.waitForTimeout(80); await page.waitForF
 const until = async (check, message) => { for (let i = 0; i < 50; i++) { if (await check()) return; await page.waitForTimeout(100); } assert.fail(message); };
 const profile = async () => (await page.request.get(`${URL}api/profile`)).json();
 const go = async (hash) => { await page.click(`.topbar nav a[href="#${hash}"]`); await page.waitForTimeout(250); };
-const names = async () => (await page.locator("[data-block=projects] .top b").allInnerTexts()).map((n) => n.replace(/^\S+\s/, ""));
+const names = async () => page.locator("[data-block=projects] .top b").allInnerTexts();
 const row = (name) => page.locator("[data-block=projects] .entry", { hasText: name });
 const save = async (click) => { const [file] = await Promise.all([page.waitForEvent("download"), click()]); return { name: file.suggestedFilename(), body: fs.readFileSync(await file.path()) }; };
 const more = (view, label) => page.click(`#view-${view} .menu summary:has-text("${label}")`);
 const noDialog = () => until(async () => !(await page.locator("dialog[open]").count()), "the dialog did not close");
 const fits = async () => (await text("#fit-badge")).includes("Fits");
 
-step("Home Hub shows four workspaces and the facts", async () => {
+step("Home shows the current resume, applications, vault and saved resumes", async () => {
   await page.goto(URL);
-  await $(".hub-card").waitFor();
-  assert.equal(await page.locator(".hub-card").count(), 4);
-  assert.match(await text(".hero"), /Welcome, Maya/);
-  assert.match(await text(".hub-card.amber"), /17 records/);
+  await $(".current").waitFor();
+  assert.match(await text("h1"), /Maya Fernandes/);
+  assert.match(await text("#view-home"), /17 records/);
+  assert.equal(await page.locator(".stages li").count(), 6);
+  assert.equal(await page.locator(".bring button").count(), 4);
+  assert.match(await frame("home").locator(".page h1").innerText(), /Maya Fernandes/);
   assert(await $("#sample-banner").isVisible());
   await shot("home");
-  await page.click(".hub-card.indigo"); await settled();
+  await save(() => page.click(".current [data-do=pdf]"));
+  await page.click(".current .main"); await settled();
   await until(fits, "no fit result");
   assert.match(await frame().locator(".page h1").innerText(), /Maya Fernandes/);
 });
@@ -140,23 +143,24 @@ step("saved resumes: save, change, open, duplicate, rename, delete", async () =>
   await page.click("[data-do=save]");
   await page.fill("dialog[open] [name=name]", "Contoso version");
   await page.click("dialog[open] .main"); await noDialog();
+  assert.equal(await text("#version-name"), "Contoso version");
   const kept = await names();
   await row(kept[0]).locator("[data-do=drop]").click(); await settled();
   await go("home");
   await page.click("[data-do=copySaved]");
-  await until(async () => (await page.locator(".saved").count()) === 2, "not duplicated");
+  await until(async () => (await page.locator(".saved:not(.head)").count()) === 2, "not duplicated");
   await shot("home-saved");
   await page.click(".saved.on [data-do=openSaved]"); await settled();
   await until(async () => (await names()).length === kept.length, "the saved resume did not come back");
   assert.deepEqual(await names(), kept);
   await page.click("[data-do=list]");
-  await page.locator("dialog[open] .saved:not(.on) [data-do=renameSaved]").click();
+  await page.locator("dialog[open] .saved:not(.on, .head) [data-do=renameSaved]").click();
   await page.locator("dialog[open]").last().locator("[name=name]").fill("Spare");
   await page.locator("dialog[open]").last().locator(".main").click();
   const spare = page.locator("dialog[open] .saved", { hasText: "Spare" });
   await spare.waitFor();
   await spare.locator("[data-do=deleteSaved]").click(); await spare.locator("[data-do=deleteSaved]").click();
-  await until(async () => (await page.locator("dialog[open] .saved").count()) === 1, "not deleted");
+  await until(async () => (await page.locator("dialog[open] .saved:not(.head)").count()) === 1, "not deleted");
   await page.keyboard.press("Escape");
 });
 step("choices survive a reload", async () => {
@@ -215,7 +219,7 @@ step("vault: details, entries, groups, search and undo", async () => {
   await page.click("dialog[open] .main"); await noDialog();
   assert.equal((await profile()).personal_info.name, "Ana Silva & Co");
   assert(!(await page.locator("#sample-banner").isVisible()));
-  await page.click(".tools [data-kind=projects]");
+  await more("vault", "Add record"); await page.click(".tools [data-kind=projects]");
   await page.click("dialog[open] .main");
   assert.match(await text("dialog[open] .problem"), /title/);
   await page.fill("dialog[open] [name=title]", "<img src=x onerror=alert(1)> Tool");
@@ -234,7 +238,7 @@ step("vault: details, entries, groups, search and undo", async () => {
   await until(async () => (await profile()).projects[0].id !== project.id, "not deleted");
   await page.locator(".toast button", { hasText: "Undo" }).last().click();
   await until(async () => (await profile()).projects[0].id === project.id, "undo did not work");
-  await page.click(".tools [data-kind=skills]");
+  await more("vault", "Add record"); await page.click(".tools [data-kind=skills]");
   await page.fill("dialog[open] [name=name]", "Tools");
   await page.fill("dialog[open] [name=entries]", "Python (NumPy, Pandas), Git");
   await page.click("dialog[open] .main"); await noDialog();
@@ -341,7 +345,7 @@ step("Kanban: columns, metrics, moving, editing, searching, deleting", async () 
   assert.match(await text("#metrics"), /100%\s*Interview rate/);
   await page.locator(".card select").selectOption("Offer");
   await until(async () => (await page.locator(".column[data-stage=Offer] .card").count()) === 1, "stage list did not move the card");
-  await page.click(".crm-head [data-do=edit]");
+  await page.click(".board-view .page-head [data-do=edit]");
   assert.equal(await page.inputValue("dialog[open] [name=company]"), "Contoso");
   await page.fill("dialog[open] [name=role]", "Analyst"); await page.fill("dialog[open] [name=company]", "Fabrikam");
   await page.fill("dialog[open] [name=next_action_date]", "2027-02-03"); await page.fill("dialog[open] [name=notes]", "Ask about <b>team</b>");
@@ -363,9 +367,9 @@ step("settings save a key without showing it, and the look changes", async () =>
   await page.click("dialog[open] .main");
   await until(async () => (await (await page.request.get(`${URL}api/status`)).json()).ai_provider === "openai", "provider not active");
   await noDialog();
-  assert.match(await text("#settings-button"), /🟢/);
+  assert.match(await text("#settings-button"), /OpenAI/);
   await go("resume"); await settled();
-  assert.match(await text("[data-do=tailor]"), /AI Think/);
+  assert.match(await text("[data-do=tailor]"), /Tailor with AI/);
   await shot("light");
   await page.click("#settings-button");
   await $("dialog[open]").waitFor();

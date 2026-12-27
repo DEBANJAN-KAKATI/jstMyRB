@@ -3,19 +3,19 @@ import { $, api, app, fill, html, icon, onAction, plain, rich, run, when } from 
 import * as builder from "./builder.js";
 import { KINDS, SECTIONS, entries, formFor, onResumeCheck, saveAndPlace, toggle } from "./records.js";
 
-const TABS = [["skills", "🏷️ Skills"], ["projects", "📁 Projects"], ["experiences", "🏢 Experience"], ["more", "📎 More"], ["new", "➕ Create new"]];
+const TABS = [["skills", "Skills"], ["projects", "Projects"], ["experiences", "Experience"], ["more", "More"], ["new", "New record"]];
 const MORE = ["education", "coursework", "patents_certifications", "pors_achievements", "awards_medals", "other"];
 let panel, tab = "projects", query = "", kind = "projects", rank = new Map();
 
 function card(e) {
   const on = builder.isOn(e.kind, e.id), spec = KINDS[e.kind], bullets = e.item?.bullets || [], tiers = Math.min(3, bullets.length);
-  return html`<li class="pick ${on ? "on" : ""}"><div class="row top"><b class="grow">${e.name}</b><span class="badge ${on ? "in" : ""}">${on ? "✓ In resume" : "Available"}</span></div>
-    ${when(tab === "more", html`<small class="tone ${spec.tone}">${spec.emoji} ${spec.title}</small>`)}<small>${e.sub}</small>
-    ${when(e.tags.length, html`<small class="hash">${e.tags.map((t) => `#${t}`).join(" ")}</small>`)}
-    ${when(bullets.length, html`<p class="peek"><b>1-pt preview:</b> ${rich(bullets[0])}</p>`)}
-    <div class="row">${on ? html`<button type="button" class="small danger" data-do="off" data-kind="${e.kind}" data-id="${e.id}">✕ Remove from resume</button>`
+  return html`<li class="pick ${on ? "on" : ""}"><div class="row top"><b class="grow">${e.name}</b><span class="state ${on ? "in" : ""}">${on ? "In resume" : "Available"}</span></div>
+    ${when(tab === "more", html`<small class="kind">${icon(e.kind)} ${spec.title}</small>`)}<small>${e.sub}</small>
+    ${when(e.tags.length, html`<small class="tags">${e.tags.map((t) => t.replace(/_/g, " ")).join(", ")}</small>`)}
+    ${when(bullets.length, html`<p class="peek"><b>1 Pt</b> ${rich(bullets[0])}</p>`)}
+    <div class="row">${on ? html`<button type="button" class="small danger" data-do="off" data-kind="${e.kind}" data-id="${e.id}">Remove</button>`
       : tiers > 1 ? html`<small>Add with</small>${[1, 2, 3].slice(0, tiers).map((n) => html`<button type="button" class="small" data-do="on" data-kind="${e.kind}" data-id="${e.id}" data-tier="${n}" aria-label="Add ${e.name} with ${n} ${n === 1 ? "point" : "points"}">${n} ${n === 1 ? "Pt" : "Pts"}</button>`)}`
-        : html`<button type="button" class="small main" data-do="on" data-kind="${e.kind}" data-id="${e.id}" aria-label="Add ${e.name}">+ Add to resume</button>`}</div></li>`;
+        : html`<button type="button" class="small main" data-do="on" data-kind="${e.kind}" data-id="${e.id}" aria-label="Add ${e.name}">Add to resume</button>`}</div></li>`;
 }
 
 function drawList() {
@@ -27,12 +27,12 @@ function drawList() {
 }
 
 function drawForm() {
-  fill($(".drawer-body", panel), html`<form id="new-record" novalidate><label class="field"><span>What are you adding?</span><select id="new-kind">${Object.entries(KINDS).map(([key, spec]) => html`<option value="${key}" ${key === kind ? html`selected` : ""}>${spec.emoji} ${spec.title}</option>`)}</select></label>
+  fill($(".drawer-body", panel), html`<form id="new-record" novalidate><label class="field"><span>What are you adding?</span><select id="new-kind">${Object.entries(KINDS).map(([key, spec]) => html`<option value="${key}" ${key === kind ? html`selected` : ""}>${spec.title}</option>`)}</select></label>
     <div id="new-fields">${formFor(kind)}</div>${onResumeCheck}<p class="problem" role="alert" hidden></p><button class="main">Save record</button></form>`);
 }
 
 function draw() {
-  fill($(".drawer-head h2", panel), tab === "new" ? "➕ Create a new record" : "Add from your vault");
+  fill($(".drawer-head h2", panel), tab === "new" ? "New record" : "Add from your vault");
   fill($(".drawer-head p", panel), tab === "new" ? "Saved in your vault, ready for every resume." : "Choose what goes on this resume, and with how many points.");
   fill($(".tabs", panel), TABS.map(([key, label]) => html`<button type="button" role="tab" data-do="tab" data-tab="${key}" aria-selected="${key === tab}">${label}</button>`));
   if (tab === "new") { drawForm(); return; }

@@ -1,32 +1,34 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>jstMyRB</title>
+<meta name="description" content="Tailored resumes, cover letters and application tracking from one record of your career.">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/static/fonts/public-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/css/app.css">
 <script src="/static/js/theme.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar">
-  <a class="brand" href="#home"><span>JST</span>JstMyRB</a>
+  <a class="brand" href="#home"><svg viewBox="0 0 20 24" aria-hidden="true"><path d="M1.5 1h11.2L18.5 6.8V23h-17z"/><path d="M5.5 9h9M5.5 13h9M5.5 17h5.5"/></svg>jstMyRB</a>
   <nav aria-label="Main">
-    <a href="#home">🏠 Home Hub</a>
-    <a href="#resume">📄 Resume Builder</a>
-    <a href="#vault">🗄️ Storage Vault</a>
-    <a href="#applications">📊 CRM Kanban</a>
-    <a href="#letter">✉️ Cover Letter</a>
+    <a href="#home" data-icon="home">Home</a>
+    <a href="#resume" data-icon="resume"><span>Resume<i> builder</i></span></a>
+    <a href="#vault" data-icon="vault"><span><i>Career </i>vault</span></a>
+    <a href="#applications" data-icon="applications">Applications</a>
+    <a href="#letter" data-icon="letter"><span><i>Cover </i>letter</span></a>
   </nav>
-  <button type="button" class="square" id="theme-button" aria-label="Switch between dark and light"></button>
-  <button type="button" class="small" id="settings-button">Configure AI</button>
-  <button type="button" class="small main" id="add-record">+ Add Record</button>
+  <button type="button" class="square" id="theme-button"></button>
+  <button type="button" class="small" id="settings-button">Settings</button>
+  <button type="button" class="small" id="add-record" data-icon="plus">Add record</button>
 </header>
 <div id="sample-banner" class="banner" hidden>
-  <p><b>This is a sample person.</b> Try the app, then bring in your own history.</p>
-  <button type="button" class="small" id="import-own">📄 Import my resume</button>
-  <button type="button" class="small" id="start-own">Start with a blank vault</button>
+  <p>You are looking at a sample person. Bring in your own history when you are ready.</p>
+  <button type="button" class="link" id="import-own">Import my resume</button>
+  <button type="button" class="link" id="start-own">Start with a blank vault</button>
 </div>
 <main id="main" tabindex="-1">
   <section id="view-home" class="wide" hidden></section>
