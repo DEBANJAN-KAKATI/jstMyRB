@@ -139,8 +139,9 @@ function drawContent() {
     ${block("Experience", "experiences", resume.experiences.map((e, i, all) => entryRow("experiences", e, i, all.length)))}
     ${block("Coursework", "coursework", resume.coursework.map((g) => groupRow("coursework", g)))}
     ${builder.ENTRY_SECTIONS.map((kind) => when(app.vault[kind].length, () => block(SECTIONS[kind].title, kind, resume[kind].map((i) => plainRow(kind, i)))))}`);
-  $("#version-name", root).textContent = state.savedName || "Not saved yet";
+  drawName();
 }
+const drawName = () => { $("#version-name", root).textContent = state.savedName || "Not saved yet"; };
 
 // -- right side ----------------------------------------------------------------------------
 function drawPreview() {
@@ -379,6 +380,7 @@ export function start(element) {
     resize();
   });
   app.listeners.push(drawTab);
+  app.workListeners.push(drawName); // saved, renamed or deleted
   redraw();
 }
 

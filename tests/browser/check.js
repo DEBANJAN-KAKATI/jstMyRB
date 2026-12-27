@@ -143,6 +143,7 @@ step("saved resumes: save, change, open, duplicate, rename, delete", async () =>
   await page.click("[data-do=save]");
   await page.fill("dialog[open] [name=name]", "Contoso version");
   await page.click("dialog[open] .main"); await noDialog();
+  assert.equal(await text("#version-name"), "Contoso version");
   const kept = await names();
   await row(kept[0]).locator("[data-do=drop]").click(); await settled();
   await go("home");
