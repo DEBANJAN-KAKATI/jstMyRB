@@ -1,33 +1,38 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
 <title>jstMyRB</title>
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/css/app.css">
+<script src="/static/js/theme.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar">
-  <a class="brand" href="#resume"><img src="/static/favicon.svg" alt="" width="28" height="28">jstMyRB</a>
+  <a class="brand" href="#home"><span>JST</span>JstMyRB</a>
   <nav aria-label="Main">
-    <a href="#resume">Resume</a>
-    <a href="#vault">Vault</a>
-    <a href="#applications">Applications</a>
-    <a href="#letter">Letter</a>
+    <a href="#home">🏠 Home Hub</a>
+    <a href="#resume">📄 Resume Builder</a>
+    <a href="#vault">🗄️ Storage Vault</a>
+    <a href="#applications">📊 CRM Kanban</a>
+    <a href="#letter">✉️ Cover Letter</a>
   </nav>
-  <button type="button" class="ghost" id="settings-button">AI settings</button>
+  <button type="button" class="square" id="theme-button" aria-label="Switch between dark and light"></button>
+  <button type="button" class="small" id="settings-button">Configure AI</button>
+  <button type="button" class="small main" id="add-record">+ Add Record</button>
 </header>
 <div id="sample-banner" class="banner" hidden>
-  <p><b>This is a sample person.</b> Try the app, then replace them with your own history.</p>
-  <button type="button" class="small" id="start-own">Start my own vault</button>
+  <p><b>This is a sample person.</b> Try the app, then bring in your own history.</p>
+  <button type="button" class="small" id="import-own">📄 Import my resume</button>
+  <button type="button" class="small" id="start-own">Start with a blank vault</button>
 </div>
 <main id="main" tabindex="-1">
+  <section id="view-home" class="wide" hidden></section>
   <section id="view-resume" class="split" hidden></section>
   <section id="view-vault" class="wide" hidden></section>
-  <section id="view-applications" class="wide" hidden></section>
+  <section id="view-applications" class="wide board-view" hidden></section>
   <section id="view-letter" class="split" hidden></section>
 </main>
 <div id="toasts" role="status" aria-live="polite"></div>

@@ -14,7 +14,8 @@ const show = (value) => {
 };
 /** Template tag: every value is escaped unless it is itself html`...`. */
 export const html = (parts, ...values) => new Markup(parts.reduce((out, part, i) => out + show(values[i - 1]) + part));
-export const when = (condition, markup) => (condition ? markup : "");
+/** Markup, or a function making it, shown only if the condition holds. */
+export const when = (condition, markup) => (condition ? (typeof markup === "function" ? markup() : markup) : "");
 
 /** Vault text without tags, entities decoded. */
 export const plain = (value) => new DOMParser().parseFromString(String(value ?? "").replace(/<(?!\/?(?:b|strong|i|em|u|br)\b)/gi, "&lt;"), "text/html").body.textContent.trim();
@@ -31,6 +32,7 @@ export const rich = (value) => {
 
 const ICONS = {
   up: "M8 12V4M4.5 7.5 8 4l3.5 3.5", down: "M8 4v8M4.5 8.5 8 12l3.5-3.5", close: "M4 4l8 8M12 4l-8 8", plus: "M8 3v10M3 8h10",
+  copy: "M5.5 5.5v-3h8v8h-3M2.5 5.5h8v8h-8z", eye: "M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8zM8 6.2v3.6M6.2 8h3.6",
   edit: "M10.5 3.5l2 2L6 12l-2.8.8L4 10z", download: "M8 3v7M5 7.5 8 10.5l3-3M3.5 13h9",
 };
 export const icon = (name) => html`<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
@@ -90,6 +92,7 @@ export function toast(message, { bad = false, action, onAction: act } = {}) {
   last.onclick = close;
   if (action) first.onclick = () => { close(); run(act); };
   if (!bad) $$(".toast:not(.bad)").forEach((old) => old.remove()); // one piece of news at a time
+  ($(".drawer[open]") || document.body).append($("#toasts")); // an open panel covers everything outside it
   $("#toasts").append(box);
   while ($("#toasts").children.length > 2) $("#toasts").firstChild.remove();
   setTimeout(close, bad || action ? 9000 : 4500);
@@ -153,6 +156,9 @@ export const app = {
     [this.vault, this.status] = await Promise.all([api.get("/api/profile"), api.get("/api/status")]);
     $("#sample-banner").hidden = !this.status.is_sample;
   },
+  workListeners: [],
+  /** An application or saved resume changed. */
+  workChanged() { this.workListeners.forEach((listener) => listener()); },
   /** Reload after the vault changed and let every view redraw. */
   async changed() {
     await this.load();
@@ -170,20 +176,43 @@ export const saved = {
   read() { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } },
   write(changes) { try { localStorage.setItem(STORE, JSON.stringify({ ...this.read(), ...changes })); } catch { /* private window */ } },
 };
+export const readBase64 = (file) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
+  reader.onerror = () => reject(new Error("That file could not be read."));
+  reader.readAsDataURL(file);
+});
+export function saveFile(name, content, type) {
+  const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([content], { type })), download: name });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+/** Asks once more on the same button before something is lost. */
+export function sure(button, question, task) {
+  if (button.dataset.sure) return task();
+  const before = button.innerHTML;
+  button.dataset.sure = "1";
+  button.textContent = question;
+  button.classList.add("asking");
+  setTimeout(() => { delete button.dataset.sure; button.innerHTML = before; button.classList.remove("asking"); }, 4000);
+  return undefined;
+}
 export const copy = (value) => JSON.parse(JSON.stringify(value));
 export const debounce = (task, wait) => { let timer; return (...args) => { clearTimeout(timer); timer = setTimeout(() => task(...args), wait); }; };
 
 /** Scales a page preview to the space it has. Returns a function that lays it out again. */
 export function sheet(frame, holder, getHeight) {
+  /** Returns the scale used, so it can be shown as a percentage. */
   const layout = (zoom = 1) => {
     const doc = frame.contentDocument;
     const page = doc && $(".page", doc);
-    if (!page || !holder.clientWidth) return;
+    if (!page || !holder.clientWidth) return 0;
     const width = page.offsetWidth, height = Math.max(getHeight(page), 1);
     const scale = Math.min(1.35, (holder.clientWidth - 2) / width) * zoom;
     Object.assign(frame.style, { width: `${width}px`, height: `${height}px`, transform: `scale(${scale})` });
     Object.assign(frame.parentElement.style, { width: `${width * scale}px`, height: `${height * scale}px` });
     frame.parentElement.style.setProperty("--scale", scale);
+    return scale;
   };
   return layout;
 }

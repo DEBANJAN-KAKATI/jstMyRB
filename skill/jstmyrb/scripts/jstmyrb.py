@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""jstMyRB: tailor a one-page resume from a local career vault.
+"""jstMyRB: tailor a resume from a local career vault.
 
 Commands
   init      create a career vault file to fill in
+  import    create a vault from a JSON Resume file
   validate  check the vault for missing or placeholder data
   rank      show which vault entries suit a job
-  build     write a one-page resume (PDF, HTML and JSON)
+  build     write a one- or two-page resume (PDF, HTML and JSON; Word, text, Markdown and JSON Resume on request)
   score     score a built resume against a job
   critique  check bullets against the XYZ pattern
 
@@ -20,12 +21,14 @@ from typing import Any, Dict, List
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from jstmyrb_core import __version__, ats, critic, matching, planner, webpage  # noqa: E402
+from jstmyrb_core import __version__, ats, critic, exports, matching, planner, webpage  # noqa: E402
+from jstmyrb_core.document import TEMPLATES  # noqa: E402
 from jstmyrb_core.text import plain  # noqa: E402
 from jstmyrb_core.vault import VaultError, ensure_shape, load_json, save_json, tiers_for, validate  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_VAULT = "career_vault.json"
+EXTENSIONS = {"jsonresume": "jsonresume.json"}
 
 
 def read_text(path: str) -> str:
@@ -48,6 +51,24 @@ def load_vault(args: argparse.Namespace) -> Dict[str, Any]:
     if not os.path.exists(args.vault):
         raise VaultError(f"No vault at {args.vault}. Create one with: jstmyrb.py init --vault {args.vault}")
     return load_json(args.vault)
+
+
+def color(value: str) -> str:
+    if not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+        raise argparse.ArgumentTypeError("use a color such as #1746d1")
+    return value
+
+
+def cmd_import(args: argparse.Namespace) -> int:
+    data = load_json(args.file)
+    if not exports.is_json_resume(data):
+        raise VaultError(f"{args.file} is not a JSON Resume file (it has no \"basics\" section).")
+    if os.path.exists(args.vault):
+        raise VaultError(f"{args.vault} already exists and was left unchanged.")
+    vault = ensure_shape(exports.from_json_resume(data))
+    save_json(args.vault, vault)
+    emit(args, {"created": args.vault}, [f"Created {args.vault} from {args.file}. Run validate next."])
+    return 0
 
 
 def cmd_init(args: argparse.Namespace) -> int:
@@ -101,12 +122,19 @@ def cmd_build(args: argparse.Namespace) -> int:
     errors, warnings = validate(raw)
     if errors:
         raise VaultError("Fix the vault first:\n  - " + "\n  - ".join(errors))
-    plan = load_json(args.plan) if args.plan else None
+    plan = load_json(args.plan) if args.plan else {}
+    if not isinstance(plan, dict):
+        raise VaultError("The plan must be a JSON object.")
+    chosen = {"template": args.template, "accent": args.accent, "pages": args.pages}
+    if any(chosen.values()):
+        base = plan.get("style") if isinstance(plan.get("style"), dict) else {}
+        plan = {**plan, "style": {**base, **{k: v for k, v in chosen.items() if v}}}
+    formats = list(dict.fromkeys(["pdf", "html", *args.format]))
     result = planner.tailor(raw, read_text(args.jd), args.role, args.company, plan)
     resume, page, changes = planner.fit_one_page(result["resume"], args.paper, result["pinned"], allow_trim=not args.no_trim)
     if page.fill > 1:
         raise VaultError(
-            f"The content is {page.fill - 1:.0%} longer than one page even at {page.font_size:g}pt. "
+            f"The content is {page.fill - 1:.0%} longer than {'two pages' if page.max_pages > 1 else 'one page'} even at {page.font_size:g}pt. "
             "Select fewer entries, lower their tiers or shorten bullets in the plan."
         )
     if page.unsupported:
@@ -116,19 +144,29 @@ def cmd_build(args: argparse.Namespace) -> int:
     resume["keywords"] = result["keywords"]
     os.makedirs(args.out, exist_ok=True)
     stem = os.path.join(args.out, args.name or file_stem(resume))
-    files = {kind: f"{stem}.{kind}" for kind in ("pdf", "html", "json")}
+    files = {kind: f"{stem}.{EXTENSIONS.get(kind, kind)}" for kind in (*formats, "json")}
     with open(files["pdf"], "wb") as handle:
         handle.write(page.to_pdf(title=f"{plain(resume['personal_info'].get('name'))} - Resume", author=plain(resume["personal_info"].get("name"))))
     with open(files["html"], "w", encoding="utf-8") as handle:
         handle.write(webpage.render(resume, page.font_size, page.line_height, args.paper))
+    if "docx" in files:
+        with open(files["docx"], "wb") as handle:
+            handle.write(exports.to_docx(resume, page.font_size, page.line_height, args.paper))
+    for kind, convert in (("txt", exports.to_text), ("md", exports.to_markdown)):
+        if kind in files:
+            with open(files[kind], "w", encoding="utf-8") as handle:
+                handle.write(convert(resume))
+    if "jsonresume" in files:
+        save_json(files["jsonresume"], exports.to_json_resume(resume))
     save_json(files["json"], resume)
 
     data = {
-        "files": files, "pages": 1, "page_fill_percent": round(page.fill * 100), "font_size": page.font_size, "changes": changes, "score": score, "warnings": warnings,
+        "files": files, "pages": page.page_count, "template": page.style["template"], "page_fill_percent": round(page.fill * 100), "font_size": page.font_size, "changes": changes, "score": score, "warnings": warnings,
         "used": {s: [{"id": i["id"], "bullets": len(i["bullets"])} for i in resume[s]] for s in ("experiences", "projects")},
     }
-    lines = [f"PDF   {files['pdf']}", f"HTML  {files['html']}", f"Data  {files['json']}", "",
-             f"One page, {data['page_fill_percent']}% full, {page.font_size:g}pt type.", f"Score {score['total_score']}/100 ({score['status']})."]
+    names = {"json": "Data", "docx": "Word", "txt": "Text", "md": "Markdown", "jsonresume": "JSON Resume"}
+    lines = [*(f"{names.get(kind, kind.upper()):<12} {path}" for kind, path in files.items()), "",
+             f"{'Two pages' if page.page_count > 1 else 'One page'}, {data['page_fill_percent']}% full, {page.font_size:g}pt type.", f"Score {score['total_score']}/100 ({score['status']})."]
     if page.fill < 0.8:
         lines.append("The page has room for more: add entries or bullets to the vault.")
     for heading, entries in (("Cut to fit", changes), ("Suggestions", score["suggestions"]), ("Warnings", warnings)):
@@ -178,19 +216,26 @@ def parser() -> argparse.ArgumentParser:
     job.add_argument("--role", default="", help="job title")
     job.add_argument("--company", default="", help="company name")
 
-    top = argparse.ArgumentParser(prog="jstmyrb.py", description="Tailor a one-page resume from a local career vault.")
+    top = argparse.ArgumentParser(prog="jstmyrb.py", description="Tailor a resume from a local career vault.")
     top.add_argument("--version", action="version", version=f"jstMyRB {__version__}")
     commands = top.add_subparsers(dest="command", required=True)
     p = commands.add_parser("init", parents=[common, vault], help="create a career vault")
     p.add_argument("--sample", action="store_true", help="fill it with a fictional person, to try the tool")
     p.set_defaults(run=cmd_init)
+    p = commands.add_parser("import", parents=[common, vault], help="create a vault from a JSON Resume file")
+    p.add_argument("file", help="JSON Resume file (jsonresume.org)")
+    p.set_defaults(run=cmd_import)
     commands.add_parser("validate", parents=[common, vault], help="check the vault").set_defaults(run=cmd_validate)
     commands.add_parser("rank", parents=[common, vault, job], help="rank vault entries for a job").set_defaults(run=cmd_rank)
-    p = commands.add_parser("build", parents=[common, vault, job], help="write a one-page resume")
+    p = commands.add_parser("build", parents=[common, vault, job], help="write a resume that fits its page")
     p.add_argument("--plan", default="", help="JSON file with your selection and rewritten bullets")
     p.add_argument("--out", default="resume-output", help="output folder (default: resume-output)")
     p.add_argument("--name", default="", type=lambda v: re.sub(r"[^\w-]+", "_", v).strip("_"), help="file name without extension")
     p.add_argument("--paper", choices=("a4", "letter"), default="a4")
+    p.add_argument("--template", choices=tuple(TEMPLATES), default="", help="look of the resume (default: classic)")
+    p.add_argument("--accent", type=color, metavar="#RRGGBB", help="accent color")
+    p.add_argument("--pages", choices=("1", "2"), default="", help="most pages allowed (default: 1)")
+    p.add_argument("--format", action="append", default=[], choices=("docx", "txt", "md", "jsonresume"), help="also write this format; repeat for several")
     p.add_argument("--no-trim", action="store_true", help="stop instead of cutting content when it does not fit")
     p.set_defaults(run=cmd_build)
     p = commands.add_parser("score", parents=[common], help="score a built resume")

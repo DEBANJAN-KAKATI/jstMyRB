@@ -6,7 +6,7 @@
 
 | Section | Shape |
 | --- | --- |
-| `personal_info` | Object: `name`, `email`, `phone`, `location`, `linkedin`, `github`, `website` |
+| `personal_info` | Object: `name`, `email`, `phone`, `location`, `linkedin`, `github`, `website`, and optionally `headline` and `summary`, shown on every resume |
 | `education` | List: `institution`, `degree`, `duration`, `gpa`, `location` |
 | `skills` | Object: group name to list of skills |
 | `coursework` | Object: group name to list of courses |
@@ -15,6 +15,7 @@
 | `patents_certifications` | List: `type`, `title`, `details`, `tags` |
 | `pors_achievements` | List: `title`, `details`, `tags` (positions of responsibility, leadership) |
 | `awards_medals` | List: `title`, `details`, `tags` |
+| `other` | List: `section`, `title`, `details`, `tags`. Entries with the same `section` appear together under that heading, such as "Languages" |
 
 ## Notes
 

@@ -57,6 +57,28 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(len(re.findall(rb"/Type /Page\b", pdf)), 1)
         self.assertIn("/100", self.run_cli("score", files["json"], "--jd", JOB))
 
+    def test_templates_pages_and_formats(self):
+        self.run_cli("init", "--sample")
+        for template in ("modern", "executive", "minimal", "banner"):
+            self.run_cli("build", "--name", template, "--template", template, "--accent", "#1746d1", "--pages", "2")
+        self.run_cli("build", "--accent", "blue", code=2)
+        plan = self.write("plan.json", {"headline": "Engineer", "style": {"hidden": ["coursework"], "titles": {"projects": "Selected Work"}}})
+        self.run_cli("build", "--name", "all", "--plan", plan, *(word for kind in ("docx", "txt", "md", "jsonresume") for word in ("--format", kind)))
+        folder = os.path.join(self.folder.name, "resume-output")
+        with open(os.path.join(folder, "all.txt"), encoding="utf-8") as handle:
+            written = handle.read()
+        self.assertIn("SELECTED WORK", written.upper())
+        self.assertNotIn("COURSEWORK", written.upper())
+        with zipfile.ZipFile(os.path.join(folder, "all.docx")) as packed:
+            self.assertIn("word/document.xml", packed.namelist())
+
+    def test_json_resume_import(self):
+        path = self.write("resume.json", {"basics": {"name": "Sam Lee", "email": "sam@example.com"}, "work": [{"name": "Fabrikam", "position": "Engineer", "highlights": ["Built a billing service"]}]})
+        self.run_cli("import", path)
+        self.assertEqual(vault.load_json(os.path.join(self.folder.name, "career_vault.json"))["experiences"][0]["company"], "Fabrikam")
+        self.run_cli("import", path, code=2)
+        self.run_cli("build")
+
     def test_init_does_not_overwrite(self):
         path = self.write("career_vault.json", {"personal_info": {"name": "Keep me"}})
         self.run_cli("init", code=2)
@@ -115,7 +137,7 @@ class PackageTests(unittest.TestCase):
         files = build_zip.collect()
         self.assertEqual(build_zip.check(files), [])
         self.assertIn("only text files", " ".join(build_zip.check({**files, "logo.png": b"\x89"})))
-        self.assertIn("version", " ".join(build_zip.check({**files, "SKILL.md": files["SKILL.md"].replace(b"version: 1.0.0", b"version: one")})))
+        self.assertIn("version", " ".join(build_zip.check({**files, "SKILL.md": re.sub(rb"version: [\d.]+", b"version: one", files["SKILL.md"])})))
 
 
 class CoreTests(unittest.TestCase):

@@ -8,4 +8,4 @@ _SCRIPTS = os.path.join(get_bundle_dir(), "skill", "jstmyrb", "scripts")
 if _SCRIPTS not in sys.path:
     sys.path.insert(0, _SCRIPTS)
 
-from jstmyrb_core import ats, critic, layout, matching, planner, text, vault, webpage  # noqa: E402,F401
+from jstmyrb_core import ats, critic, document, exports, layout, matching, planner, text, vault, webpage  # noqa: E402,F401

@@ -24,6 +24,13 @@ DEFAULT_MODELS: Dict[str, List[str]] = {
     "anthropic": ["claude-sonnet-5-6"],
     "ollama": ["llama3.2"],
 }
+# List prices in US dollars per million tokens (input, output), December 2026. Only used to show an estimate.
+PRICES: Dict[str, Tuple[float, float]] = {
+    "gemini-3.6-flash": (1.50, 7.50),
+    "gemini-3.1-flash-lite": (0.25, 1.50),
+    "gpt-4o-mini": (0.15, 0.60),
+    "claude-sonnet-5-6": (2.00, 10.00),
+}
 ENV_KEYS = {
     "gemini": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
     "openai": ("OPENAI_API_KEY",),
@@ -48,6 +55,14 @@ def save_settings(settings: Dict[str, Any]) -> None:
         os.chmod(SETTINGS_PATH, 0o600)  # holds API keys
     except OSError:
         pass
+
+
+def estimate_cost(provider: str, model: str, tokens_in: int, tokens_out: int) -> Optional[float]:
+    """Approximate cost in US dollars, or None when the model's price is not known."""
+    if provider == "ollama":
+        return 0.0
+    price = PRICES.get(model)
+    return (tokens_in * price[0] + tokens_out * price[1]) / 1_000_000 if price else None
 
 
 def extract_json(raw: str) -> Optional[Any]:
