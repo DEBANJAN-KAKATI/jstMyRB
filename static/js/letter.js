@@ -1,5 +1,5 @@
 // Cover Letter Studio: written from the vault, edited on the page, then copied, printed, downloaded or saved with the application.
-import { $, $$, api, app, busy, fill, html, onAction, run, saveFile, saved, sheet, toast } from "./core.js";
+import { $, $$, api, app, busy, fill, html, icon, onAction, run, saveFile, saved, sheet, toast } from "./core.js";
 
 let root, layout, writtenFor = "";
 
@@ -36,13 +36,13 @@ function switchPane(pane) {
 
 export function start(element) {
   root = element;
-  fill(root, html`<div class="switch" role="group" aria-label="Show"><button type="button" data-do="pane" data-pane="edit">✏️ Details</button><button type="button" data-do="pane" data-pane="preview">👁️ Letter</button></div>
-    <div class="side"><section class="block"><h2 class="cap">Target application</h2>
+  fill(root, html`<div class="switch" role="group" aria-label="Show"><button type="button" data-do="pane" data-pane="edit">Details</button><button type="button" data-do="pane" data-pane="preview">Letter</button></div>
+    <div class="side"><section class="block"><h2>Job</h2>
       <input id="letter-company" placeholder="Company, e.g. Contoso" aria-label="Company" autocomplete="off"><input id="letter-role" placeholder="Role, e.g. Backend Engineer" aria-label="Role" autocomplete="off">
       <textarea id="letter-text" rows="9" placeholder="Paste the job description here" aria-label="Job description"></textarea>
-      <div id="letter-ai"></div><button type="button" class="main" data-do="write">⚡ Generate tailored cover letter</button><button type="button" class="tint amber" data-do="keep" data-letter hidden>📌 Save letter to the CRM</button><p id="letter-note" class="quiet" role="status"></p></section></div>
-    <div class="preview"><div class="toolbar"><a class="button small" href="#home">← Hub</a><b>Executive one-page cover letter</b><span class="grow"></span><small data-letter hidden>Click the letter to edit it</small><button type="button" class="small" data-do="copy" data-letter hidden>📋 Copy plain text</button><button type="button" class="small" data-do="html" data-letter hidden>🌐 Download HTML</button><button type="button" class="small main" data-do="print" data-letter hidden>🖨️ Print / save PDF</button></div>
-      <div class="desk"><p class="empty">Enter the company and role, then generate your letter.</p><div class="paper" data-letter hidden><iframe title="Cover letter" sandbox="allow-same-origin allow-modals"></iframe></div></div></div>`);
+      <div id="letter-ai"></div><button type="button" class="main" data-do="write">Write the letter</button><button type="button" data-do="keep" data-letter hidden>Save to applications</button><p id="letter-note" class="quiet" role="status"></p></section></div>
+    <div class="preview"><div class="toolbar"><b>Cover letter</b><small data-letter hidden>Click the page to edit it</small><span class="grow"></span><button type="button" class="small" data-do="copy" data-letter hidden>${icon("copy")} Copy text</button><button type="button" class="small" data-do="html" data-letter hidden>${icon("download")} HTML</button><button type="button" class="small main" data-do="print" data-letter hidden>${icon("print")} Print or save PDF</button></div>
+      <div class="desk"><p class="empty">Enter the company and role, then write your letter.</p><div class="paper" data-letter hidden><iframe title="Cover letter" sandbox="allow-same-origin allow-modals"></iframe></div></div></div>`);
   drawAiChoice();
   app.listeners.push(drawAiChoice);
   switchPane("edit");
@@ -70,7 +70,7 @@ export function start(element) {
       readJob();
       const result = await api.post("/api/tracker", { company: app.job.company, role: app.job.role, job_text: app.job.text, cover_letter: letterHtml() });
       app.workChanged();
-      toast(result.created ? "Saved as a new application." : "Saved with your application.", { action: "Open the CRM", onAction: () => { location.hash = "#applications"; } });
+      toast(result.created ? "Saved as a new application." : "Saved with your application.", { action: "Open applications", onAction: () => { location.hash = "#applications"; } });
     },
   });
 }

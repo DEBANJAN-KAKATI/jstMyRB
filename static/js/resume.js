@@ -6,8 +6,8 @@ import { SECTIONS, fromStars, splitSkills, toStars, undo } from "./records.js";
 import { openList, saveAs } from "./resumes.js";
 
 const { state } = builder;
-const ROLES = { quant: "📈 Quant", ai_ml: "🤖 AI / ML", sde: "💻 SDE / Systems", full_stack: "🧩 Full stack", ds: "📊 Data science", product: "🚀 Product", finance: "💰 Finance", chemical: "🧪 Chemical", general: "📄 General" };
-const TABS = { ai: "⚡ AI Tailor", offline: "🛠️ Offline Custom", design: "🎨 Design & Sections" };
+const ROLES = { quant: "Quant", ai_ml: "AI / ML", sde: "SDE / Systems", full_stack: "Full stack", ds: "Data science", product: "Product", finance: "Finance", chemical: "Chemical", general: "General" };
+const TABS = { ai: "AI tailor", offline: "Offline custom", design: "Design & sections" };
 const ACCENTS = ["#000000", "#1746d1", "#1f3a5f", "#0f5c5c", "#14693f", "#7a1f3d", "#6d28d9", "#b45309"];
 let root, layout, zoom = 1, tab = "ai", analysis = null;
 
@@ -48,7 +48,7 @@ function drawAnalysis() {
   if (!analysis) { fill(box, ""); return; }
   const { match_rate: rate, matched_skills: have, missing_skills: miss, jd_domain: domain, summary } = analysis;
   const chips = (list, kind) => html`<ul class="chips ${kind}">${list.map((s) => html`<li>${s}</li>`)}</ul>`;
-  fill(box, html`<section class="block"><div class="row"><h2 class="grow">🔍 Job match</h2>${rate === null ? "" : html`<span class="badge ${rate >= 70 ? "in" : rate >= 40 ? "amber" : "rose"}">${rate}% match</span>`}</div>
+  fill(box, html`<section class="block"><div class="row"><h2 class="grow">Job match</h2>${rate === null ? "" : html`<span class="state ${rate >= 70 ? "in" : rate >= 40 ? "amber" : "rose"}">${rate}% match</span>`}</div>
     <p class="quiet">Domain: <b>${app.status.categories.find((c) => c.key === domain)?.title || "General"}</b>. ${summary}</p>
     ${rate === null ? html`<p>No specific skills were found in this text.</p>` : html`${when(have.length, html`<p><b>In your vault (${have.length})</b></p>${chips(have, "have")}`)}${when(miss.length, html`<p><b>Missing (${miss.length})</b>. Add any you really have:</p>${chips(miss, "miss")}`)}`}</section>`);
 }
@@ -56,19 +56,19 @@ function drawAnalysis() {
 // -- left side --------------------------------------------------------------------------
 function jobCard() {
   const ai = app.status.ai_provider;
-  return html`<section class="block"><h2 class="cap">Target company & role</h2>
+  return html`<section class="block"><h2>Job</h2>
     <div class="pair"><input id="job-company" value="${app.job.company}" placeholder="Company, e.g. Contoso" aria-label="Company" autocomplete="off"><input id="job-role" value="${app.job.role}" placeholder="Role, e.g. Backend Engineer" aria-label="Role" autocomplete="off"></div>
     <textarea id="job-text" rows="5" placeholder="Paste the job description here" aria-label="Job description">${app.job.text}</textarea>
-    <div class="row"><button type="button" class="main grow" data-do="tailor">⚡ ${ai ? "AI Think & Tailor" : "Tailor to this job"}</button><button type="button" data-do="parse">🔍 Parse JD</button></div>
-    ${when(!ai, html`<p class="quiet">No AI is set up, so this ranks your vault against the job on this device. <button type="button" class="link" data-do="settings">Configure AI</button></p>`)}
-    <button type="button" class="tint amber" data-do="track">📌 Log this version to the CRM</button></section>
+    <div class="row"><button type="button" class="main grow" data-do="tailor">${ai ? "Tailor with AI" : "Tailor to this job"}</button><button type="button" data-do="parse">Check match</button></div>
+    ${when(!ai, html`<p class="quiet">No AI is set up, so this ranks your vault against the job on this device. <button type="button" class="link" data-do="settings">Set up AI</button></p>`)}
+    <button type="button" data-do="track">Save to applications</button></section>
     <div id="match" aria-live="polite"></div>${reasoning()}`;
 }
 
-const reasoning = () => when(state.reasoning, html`<section class="block tinted"><h2>🧠 ${state.usedAi ? "Strategic AI rationale" : "Why these entries"}</h2><p>${state.reasoning}</p></section>`);
+const reasoning = () => when(state.reasoning, html`<section class="block tinted"><h2>${state.usedAi ? "Why the AI chose these" : "Why these entries"}</h2><p>${state.reasoning}</p></section>`);
 
 function roleCard() {
-  return html`<section class="block"><h2 class="cap">Quick role type</h2><p class="quiet">Builds the resume offline, with no AI. Pick a type, or write any role and press Enter.</p>
+  return html`<section class="block"><h2>Role type</h2><p class="quiet">Builds the resume offline, with no AI. Pick a type, or write any role and press Enter.</p>
     <div class="roles">${app.status.categories.map((c) => html`<button type="button" class="small" data-do="quick" data-key="${c.key}" title="${c.title}" aria-pressed="${state.mode === "offline" && state.category === c.key}">${ROLES[c.key] || c.title}</button>`)}</div>
     <div class="row"><input id="role-type" class="grow" placeholder="Any role: Marketing Manager, Nurse, Teacher" aria-label="Role type" autocomplete="off"><button type="button" class="main" data-do="custom">Build</button></div></section>${reasoning()}`;
 }
@@ -76,18 +76,18 @@ function roleCard() {
 function designCard() {
   const { style } = state, look = app.status.templates.find((t) => t.key === style.template), accent = style.accent || look.accent;
   const pressed = (on) => html`aria-pressed="${on}"`;
-  return html`<section class="block"><h2 class="cap">Template</h2><div class="templates">${app.status.templates.map((t) => html`<button type="button" class="template t-${t.key}" data-do="template" data-key="${t.key}" ${pressed(t.key === style.template)}><span class="mini ${t.align} ${t.heading} ${t.font} ${t.band ? "band" : ""}" style="--a:${t.key === style.template ? accent : t.accent}" aria-hidden="true"><i></i><u></u><s></s><u></u><s></s><s></s></span>${t.name}</button>`)}</div>
-      <h2 class="cap">Accent color</h2><div class="row wrap swatches">${ACCENTS.map((c) => html`<button type="button" data-do="accent" data-color="${c}" style="--a:${c}" aria-label="Accent ${c}" ${pressed(c === accent)}></button>`)}<label class="own" title="Any color"><input type="color" id="accent" value="${accent}" aria-label="Your own accent color"></label></div>
+  return html`<section class="block"><h2>Template</h2><div class="templates">${app.status.templates.map((t) => html`<button type="button" class="template t-${t.key}" data-do="template" data-key="${t.key}" ${pressed(t.key === style.template)}><span class="mini ${t.align} ${t.heading} ${t.font} ${t.band ? "band" : ""}" style="--a:${t.key === style.template ? accent : t.accent}" aria-hidden="true"><i></i><u></u><s></s><u></u><s></s><s></s></span>${t.name}</button>`)}</div>
+      <h2>Accent color</h2><div class="row wrap swatches">${ACCENTS.map((c) => html`<button type="button" data-do="accent" data-color="${c}" style="--a:${c}" aria-label="Accent ${c}" ${pressed(c === accent)}></button>`)}<label class="own" title="Any color"><input type="color" id="accent" value="${accent}" aria-label="Your own accent color"></label></div>
       <div class="pair"><label class="field"><span>Font</span><select id="font">${[["serif", "Serif (Times)"], ["sans", "Sans (Helvetica)"]].map(([key, name]) => html`<option value="${key}" ${key === (style.font || look.font) ? html`selected` : ""}>${name}</option>`)}</select></label>
         <label class="field"><span>Length</span><select id="pages"><option value="1">One page</option><option value="2" ${Number(style.pages) === 2 ? html`selected` : ""}>Up to two pages</option></select></label></div></section>
-    <section class="block"><h2 class="cap">Header & summary</h2>
+    <section class="block"><h2>Header & summary</h2>
       <label class="field"><span>Headline under your name</span><input id="headline" value="${state.headline ?? plain(app.vault.personal_info.headline)}" placeholder="Backend Engineer"></label>
       <label class="field"><span>Summary</span><textarea id="summary" rows="3" placeholder="One or two sentences. Leave empty for none.">${toStars(state.summary ?? app.vault.personal_info.summary)}</textarea></label>
-      <div><button type="button" class="small" data-do="writeSummary">✨ ${app.status.ai_provider ? "Write it with AI" : "Draft it from my vault"}</button></div></section>
-    <section class="block"><h2 class="cap">Sections</h2><p class="quiet">Reorder, rename or hide any section. Add your own, such as Languages, with “+ Add”.</p>
+      <div><button type="button" class="small" data-do="writeSummary">${app.status.ai_provider ? "Write it with AI" : "Draft it from my vault"}</button></div></section>
+    <section class="block"><h2>Sections</h2><p class="quiet">Reorder, rename or hide any section. Add your own, such as Languages, with “Add a section”.</p>
       <ul class="arrange">${state.result.sections.map((s, i, all) => html`<li class="${s.hidden ? "off" : ""}"><input type="checkbox" data-section="${s.key}" ${s.hidden ? "" : html`checked`} aria-label="Show ${s.title}"><input class="grow" data-title="${s.key}" value="${s.title}" placeholder="${s.usual}" aria-label="Heading of ${s.usual}">
         <button type="button" class="square" data-do="moveSection" data-index="${i}" data-by="-1" ${i === 0 ? html`disabled` : ""} aria-label="Move ${s.title} up">${icon("up")}</button><button type="button" class="square" data-do="moveSection" data-index="${i}" data-by="1" ${i === all.length - 1 ? html`disabled` : ""} aria-label="Move ${s.title} down">${icon("down")}</button></li>`)}</ul>
-      <div class="row wrap"><button type="button" class="small" data-do="create" data-kind="other">+ Add a section</button><button type="button" class="link" data-do="resetSections">Reset order and names</button></div></section>`;
+      <div class="row wrap"><button type="button" class="small" data-do="create" data-kind="other">${icon("plus")} Add a section</button><button type="button" class="link" data-do="resetSections">Reset order and names</button></div></section>`;
 }
 
 function drawTab() {
@@ -98,20 +98,20 @@ function drawTab() {
 
 function drawShell() {
   fill(root, html`
-    <div class="switch" role="group" aria-label="Show"><button type="button" data-do="pane" data-pane="edit" aria-pressed="true">✏️ Tailor & edit</button><button type="button" data-do="pane" data-pane="preview" aria-pressed="false">👁️ Page preview</button></div>
-    <div class="side"><div class="row version"><span class="grow" id="version-name"></span><button type="button" class="small" data-do="list">🗂️ My resumes</button><button type="button" class="small main" data-do="save">💾 Save</button></div>
+    <div class="switch" role="group" aria-label="Show"><button type="button" data-do="pane" data-pane="edit" aria-pressed="true">Edit</button><button type="button" data-do="pane" data-pane="preview" aria-pressed="false">Preview</button></div>
+    <div class="side"><div class="row version"><span class="grow" id="version-name"></span><button type="button" class="small" data-do="list">My resumes</button><button type="button" class="small main" data-do="save">Save</button></div>
       <div class="tabs" role="tablist">${Object.entries(TABS).map(([key, label]) => html`<button type="button" role="tab" data-do="tab" data-tab="${key}">${label}</button>`)}</div>
       <div id="tab-body"></div>
-      <section class="block"><div class="row"><h2 class="cap grow">Typography & page</h2><button type="button" class="link" data-do="autoSize" id="auto-size">Automatic</button></div>
+      <section class="block"><div class="row"><h2 class="grow">Typography & page</h2><button type="button" class="link" data-do="autoSize" id="auto-size">Automatic</button></div>
         <div class="pair"><label class="field"><span>Font size <output id="font-out"></output></span><input type="range" id="font-size" min="8.5" max="12" step="0.1"></label><label class="field"><span>Line spacing <output id="line-out"></output></span><input type="range" id="line-height" min="1" max="1.5" step="0.01"></label></div>
-        <div class="row"><label class="field grow"><span>Paper</span><select id="paper"><option value="a4">A4</option><option value="letter">US Letter</option></select></label><button type="button" data-do="fit" id="fit-button" class="end">🎯 Fit to page</button></div></section>
+        <div class="row"><label class="field grow"><span>Paper</span><select id="paper"><option value="a4">A4</option><option value="letter">US Letter</option></select></label><button type="button" data-do="fit" id="fit-button" class="end">Fit to page</button></div></section>
       <div id="content"></div></div>
     <div class="preview">
-      <div class="toolbar"><a class="button small" href="#home">← Hub</a><span class="badge" id="fit-badge" role="status"></span><button type="button" class="badge" id="score-badge" data-do="score"></button><span class="grow"></span>
-        <span class="zoom"><button type="button" class="square" data-do="zoom" data-by="0.8" aria-label="Zoom out">−</button><button type="button" class="square" data-do="zoom" data-by="1.25" aria-label="Zoom in">+</button><button type="button" class="small" data-do="zoomFit">Fit</button><output id="zoom-out"></output></span>
-        <button type="button" class="small" data-do="file" data-kind="tex">🧾 LaTeX</button><button type="button" class="small" data-do="file" data-kind="html">🌐 HTML</button><button type="button" class="small" data-do="file" data-kind="docx">📝 Word</button>
-        <details class="menu"><summary class="small">More</summary><div><button type="button" data-do="file" data-kind="txt">Plain text, for forms</button><button type="button" data-do="copyText">Copy as plain text</button><button type="button" data-do="file" data-kind="md">Markdown</button><button type="button" data-do="file" data-kind="json">JSON Resume</button><button type="button" data-do="again">Start over</button></div></details>
-        <button type="button" class="small" data-do="print">🖨️ Print</button><button type="button" class="small main" data-do="pdf">${icon("download")} PDF</button></div>
+      <div class="toolbar"><span class="state" id="fit-badge" role="status"></span><button type="button" class="state" id="score-badge" data-do="score" title="See what the score is made of"></button><span class="grow"></span>
+        <span class="zoom"><button type="button" class="square" data-do="zoom" data-by="0.8" aria-label="Zoom out">${icon("minus")}</button><output id="zoom-out"></output><button type="button" class="square" data-do="zoom" data-by="1.25" aria-label="Zoom in">${icon("plus")}</button><button type="button" class="link" data-do="zoomFit">Fit width</button></span>
+        <button type="button" class="square" data-do="print" aria-label="Print" title="Print">${icon("print")}</button>
+        <div class="joined"><button type="button" class="small" data-do="file" data-kind="docx">Word</button><button type="button" class="small" data-do="file" data-kind="tex">LaTeX</button><button type="button" class="small" data-do="file" data-kind="html">HTML</button><details class="menu"><summary class="small">More</summary><div><button type="button" data-do="file" data-kind="txt">Plain text, for web forms</button><button type="button" data-do="copyText">Copy as plain text</button><button type="button" data-do="file" data-kind="md">Markdown</button><button type="button" data-do="file" data-kind="json">JSON Resume</button><hr><button type="button" data-do="again">Start over</button></div></details></div>
+        <button type="button" class="small main" data-do="pdf">${icon("download")}<span><i>Download </i>PDF</span></button></div>
       <div class="desk"><div class="paper"><iframe title="Resume preview" sandbox="allow-same-origin allow-modals"></iframe><div class="cut"><span></span></div><div class="cut second" hidden><span></span></div></div></div>
     </div>`);
 }
@@ -119,24 +119,24 @@ function drawShell() {
 const entryRow = (kind, item, index, total) => {
   const name = plain(item.title || item.role), shown = item.bullets.length;
   const at = html`data-kind="${kind}" data-id="${item.id}"`;
-  return html`<li class="entry"><div class="row top"><b class="grow">${SECTIONS[kind].emoji} ${name}</b>
+  return html`<li class="entry"><div class="row top"><b class="grow">${name}</b>
       <div class="steps" role="group" aria-label="Points for ${name}">${[1, 2, 3].map((n) => html`<button type="button" data-do="tier" data-id="${item.id}" data-tier="${n}" aria-pressed="${n === Math.min(Number(item.selected_tier), item.available || 1)}" ${n > Math.max(item.available, 1) ? html`disabled` : ""}>${n} ${n === 1 ? "Pt" : "Pts"}</button>`)}</div>
       <button type="button" class="square danger" data-do="drop" ${at} aria-label="Remove ${name}">${icon("close")}</button></div>
-    <div class="row"><small class="grow">${shown ? `${shown} ${shown === 1 ? "bullet" : "bullets"} showing` : "No bullets yet"}${when(item.company || item.context, html` • <i>${plain(item.company || item.context)}</i>`)}${when(item.custom, html` • <span class="tag">Reworded here</span>`)}</small>
+    <div class="row"><small class="grow">${shown ? `${shown} ${shown === 1 ? "bullet" : "bullets"} showing` : "No bullets yet"}${when(item.company || item.context, html`, <i>${plain(item.company || item.context)}</i>`)}${when(item.custom, html` <span class="tag">Reworded here</span>`)}</small>
       <button type="button" class="square" data-do="move" ${at} data-by="-1" ${index === 0 ? html`disabled` : ""} aria-label="Move ${name} up">${icon("up")}</button><button type="button" class="square" data-do="move" ${at} data-by="1" ${index === total - 1 ? html`disabled` : ""} aria-label="Move ${name} down">${icon("down")}</button>
-      <button type="button" class="small" data-do="critic" ${at} aria-label="XYZ critic and wording of ${name}">✨ XYZ Critic</button></div></li>`;
+      <button type="button" class="small" data-do="critic" ${at} aria-label="XYZ critic and wording of ${name}">XYZ critic</button></div></li>`;
 };
-const groupRow = (kind, g) => html`<li class="entry"><div class="row top"><b class="grow accent">${kind === "skills" ? "🏷️" : "📚"} ${g.category}</b>${when(kind === "skills", html`<button type="button" class="small" data-do="editSkills" data-id="${g.key}" aria-label="Edit ${g.category} on this resume">✏️ Edit</button>`)}
-  <button type="button" class="square danger" data-do="drop" data-kind="${kind}" data-id="${g.key}" aria-label="Remove ${g.category}">${icon("close")}</button></div><small>${g.entries}${when(g.custom, html` • <span class="tag">Changed here</span>`)}</small></li>`;
-const plainRow = (kind, item) => { const name = plain(SECTIONS[kind].name(item)); return html`<li class="entry"><div class="row top"><b class="grow">${SECTIONS[kind].emoji} ${name}</b><button type="button" class="square danger" data-do="drop" data-kind="${kind}" data-id="${item.id}" aria-label="Remove ${name}">${icon("close")}</button></div><small>${SECTIONS[kind].sub(item).map(plain).filter(Boolean).join(" • ")}</small></li>`; };
+const groupRow = (kind, g) => html`<li class="entry"><div class="row top"><b class="grow">${g.category}</b>${when(kind === "skills", html`<button type="button" class="small" data-do="editSkills" data-id="${g.key}" aria-label="Edit ${g.category} on this resume">Edit</button>`)}
+  <button type="button" class="square danger" data-do="drop" data-kind="${kind}" data-id="${g.key}" aria-label="Remove ${g.category}">${icon("close")}</button></div><small>${g.entries}${when(g.custom, html` <span class="tag">Changed here</span>`)}</small></li>`;
+const plainRow = (kind, item) => { const name = plain(SECTIONS[kind].name(item)); return html`<li class="entry"><div class="row top"><b class="grow">${name}</b><button type="button" class="square danger" data-do="drop" data-kind="${kind}" data-id="${item.id}" aria-label="Remove ${name}">${icon("close")}</button></div><small>${SECTIONS[kind].sub(item).map(plain).filter(Boolean).join(" • ")}</small></li>`; };
 
 function drawContent() {
   const { resume } = state.result;
-  const block = (title, kind, rows) => html`<section class="block" data-block="${kind}"><div class="row"><h2 class="cap grow">${title}</h2><button type="button" class="small tint indigo" data-do="fromVault" data-kind="${kind}">+ Add from vault</button></div>
+  const block = (title, kind, rows) => html`<section class="block" data-block="${kind}"><div class="row"><h2 class="grow">${title}</h2><button type="button" class="link" data-do="fromVault" data-kind="${kind}">${icon("plus")} Add from vault</button></div>
     ${rows.length ? html`<ul class="entries">${rows}</ul>` : html`<p class="quiet">None on this resume.</p>`}</section>`;
-  fill($("#content", root), html`${block("Skills in resume", "skills", resume.skills.map((g) => groupRow("skills", g)))}
-    ${block("Projects in resume", "projects", resume.projects.map((p, i, all) => entryRow("projects", p, i, all.length)))}
-    ${block("Experience in resume", "experiences", resume.experiences.map((e, i, all) => entryRow("experiences", e, i, all.length)))}
+  fill($("#content", root), html`${block("Skills", "skills", resume.skills.map((g) => groupRow("skills", g)))}
+    ${block("Projects", "projects", resume.projects.map((p, i, all) => entryRow("projects", p, i, all.length)))}
+    ${block("Experience", "experiences", resume.experiences.map((e, i, all) => entryRow("experiences", e, i, all.length)))}
     ${block("Coursework", "coursework", resume.coursework.map((g) => groupRow("coursework", g)))}
     ${builder.ENTRY_SECTIONS.map((kind) => when(app.vault[kind].length, () => block(SECTIONS[kind].title, kind, resume[kind].map((i) => plainRow(kind, i)))))}`);
   $("#version-name", root).textContent = state.savedName || "Not saved yet";
@@ -146,14 +146,14 @@ function drawContent() {
 function drawPreview() {
   const { fit, score, html: page } = state.result, full = Math.round(fit.fill * 100), over = !fit.fits, room = fit.max_pages > 1 ? "2 pages" : "1 page";
   const badge = $("#fit-badge", root);
-  badge.className = `badge ${over ? "rose" : "in"}`;
-  badge.textContent = over ? `⚠ ${Math.max(1, Math.round((fit.fill - 1) * fit.max_pages * 100))}% too long` : `✓ Fits ${room} (${full}%)`;
+  badge.className = `state ${over ? "rose" : "in"}`;
+  badge.textContent = over ? `${Math.max(1, Math.round((fit.fill - 1) * fit.max_pages * 100))}% too long` : `Fits ${room} (${full}%)`;
   const fixer = $("#fit-button", root);
-  fixer.textContent = over ? "🎯 Fit to page" : "🎯 Fill the page";
+  fixer.textContent = over ? "Fit to page" : "Fill the page";
   fixer.classList.toggle("main", over);
   const grade = $("#score-badge", root);
-  grade.className = `badge grade-${score.grade[0]}`;
-  grade.textContent = `${score.grade} • ${score.total_score}/100 ATS`;
+  grade.className = `state grade-${score.grade[0]}`;
+  grade.textContent = `ATS check ${score.total_score}/100 (${score.grade})`;
   $("[data-do=pdf]", root).disabled = over;
   $("[data-do=pdf]", root).title = over ? `Fit the resume to ${room} first` : "";
   $("#auto-size", root).hidden = !state.fontSize;
@@ -199,10 +199,10 @@ function switchPane(pane) {
 function openCritic({ kind, id }) {
   const item = state.result.resume[kind].find((i) => i.id === id), source = app.vault[kind].find((i) => i.id === id), bullets = item.bullets.length ? item.bullets : [""];
   const box = dialog({
-    title: `✨ XYZ Critic: ${plain(item.title || item.role)}`, wide: true,
+    title: `XYZ critic: ${plain(item.title || item.role)}`, wide: true,
     body: html`<p class="quiet">A strong bullet says what you did (X), how it was measured (Y) and how you did it (Z). Put **two stars** around words to make them bold.</p>${bullets.map((b, i) => html`<div class="bullet-edit">
-      <div class="row wrap"><b>Bullet ${i + 1}</b><span class="badge" data-score></span><span class="badge" data-xyz></span></div><textarea name="b${i}" rows="3" aria-label="Bullet ${i + 1}">${toStars(b)}</textarea><ul class="advice"></ul>
-      ${app.status.ai_provider ? html`<button type="button" class="small" data-do="improve">🤖 Suggest a rewrite</button>` : ""}<div class="suggestion" hidden></div></div>`)}
+      <div class="row wrap"><b>Bullet ${i + 1}</b><span class="state" data-score></span><span class="state" data-xyz></span></div><textarea name="b${i}" rows="3" aria-label="Bullet ${i + 1}">${toStars(b)}</textarea><ul class="advice"></ul>
+      ${app.status.ai_provider ? html`<button type="button" class="small" data-do="improve">Suggest a rewrite</button>` : ""}<div class="suggestion" hidden></div></div>`)}
       ${app.status.ai_provider ? "" : html`<p class="quiet">Set up AI to get suggested rewrites. They never add figures you did not give.</p>`}`,
     extra: html`<label class="check"><input type="checkbox" name="to_vault" checked> Also change my vault</label>`,
     submit: "Save wording",
@@ -234,10 +234,10 @@ function openCritic({ kind, id }) {
     score.hidden = xyz.hidden = !text;
     if (!text) { fill($(".advice", wrap), ""); return; }
     const result = await api.post("/api/bullet/critique", { bullet: text });
-    score.className = `badge ${result.score >= 80 ? "in" : result.score >= 50 ? "amber" : "rose"}`;
+    score.className = `state ${result.score >= 80 ? "in" : result.score >= 50 ? "amber" : "rose"}`;
     score.textContent = `${result.score}/100`;
-    xyz.className = `badge ${result.xyz_compliant ? "in" : "amber"}`;
-    xyz.textContent = result.xyz_compliant ? "✓ XYZ formula" : "Not XYZ yet";
+    xyz.className = `state ${result.xyz_compliant ? "in" : "amber"}`;
+    xyz.textContent = result.xyz_compliant ? "XYZ formula" : "Not XYZ yet";
     fill($(".advice", wrap), [...result.strengths.map((s) => html`<li class="good">${s}</li>`), ...result.issues.map((s) => html`<li>${s}</li>`)]);
   };
   $$("textarea", box).forEach((area) => { run(() => check(area)); area.addEventListener("input", debounce(() => run(() => check(area)), 350)); });
@@ -257,7 +257,7 @@ function openCritic({ kind, id }) {
 function editSkills({ id }) {
   const group = state.result.resume.skills.find((g) => g.key === id);
   dialog({
-    title: `✏️ ${group.category}`,
+    title: `${group.category}`,
     body: field("Skills shown", "entries", group.entries, { rows: 4, hint: "Separate with commas. This changes only this resume, unless you tick the box below." }),
     extra: html`<label class="check"><input type="checkbox" name="to_vault"> Also change my vault</label>`,
     submit: "Save",
@@ -277,7 +277,7 @@ function editSkills({ id }) {
 function openScore() {
   const { score } = state.result, names = { keywords: "Job keywords", metrics: "Measurable results", action_verbs: "Action verbs", formatting: "Complete sections" };
   dialog({
-    title: `🎯 ${score.grade}: ${score.total_score} of 100, ${score.status.toLowerCase()}`,
+    title: `${score.grade}: ${score.total_score} of 100, ${score.status.toLowerCase()}`,
     body: html`<ul class="bars">${Object.entries(names).map(([key, name]) => { const got = score.breakdown[key], max = score.max[key]; return html`<li><span>${name}</span><b>${got === null ? "Add a job to score this" : `${got} of ${max}`}</b><div class="meter"><i style="width:${got === null ? 0 : Math.round(100 * got / max)}%"></i></div></li>`; })}</ul>
       ${when(score.suggestions.length, html`<h3>What would raise it</h3><ul>${score.suggestions.map((s) => html`<li>${s}</li>`)}</ul>`)}
       <p class="quiet">This is a checklist of good practice. Real applicant tracking systems do not publish their scores.</p>`,
@@ -289,7 +289,7 @@ async function logToCrm() {
   if (!app.job.company || !app.job.role) { tab = "ai"; drawTab(); switchPane("edit"); $(app.job.role ? "#job-company" : "#job-role").focus(); throw new Error("Enter the company and role first."); }
   const result = await api.post("/api/tracker", { company: app.job.company, role: app.job.role, job_text: app.job.text, resume: state.result.resume });
   app.workChanged();
-  toast(result.created ? "Logged with this exact resume." : "Updated the resume saved for this application.", { action: "Open the CRM", onAction: () => { location.hash = "#applications"; } });
+  toast(result.created ? "Logged with this exact resume." : "Updated the resume saved for this application.", { action: "Open applications", onAction: () => { location.hash = "#applications"; } });
 }
 
 async function copyText() {
@@ -337,7 +337,7 @@ export function start(element) {
 
   onAction(root, {
     pane: ({ pane }) => switchPane(pane),
-    tab: ({ tab: next }) => { readJob(); tab = next; if (next !== "design") state.mode = next; builder.remember(); drawTab(); },
+    tab: ({ tab: next }) => { readJob(); tab = next; if (next !== "design") state.mode = next; builder.remember(); drawTab(); $(".side", root).scrollTop = 0; },
     tailor: (_, button) => tailor(button),
     quick: ({ key }, button) => tailor(button, { category: key, offline: true }),
     custom(_, button) {
@@ -353,7 +353,7 @@ export function start(element) {
     drop: ({ kind, id }) => builder.remove(kind, id),
     fromVault: ({ kind }) => openDrawer(kind),
     create: ({ kind }) => openDrawer("new", kind),
-    critic: openCritic, editSkills, score: openScore, track: logToCrm, fit: builder.fitPage, save: saveAs, list: openList, copyText,
+    critic: openCritic, editSkills, score: openScore, track: logToCrm, fit: builder.fitPage, save: () => saveAs(), list: () => openList(), copyText,
     autoSize: () => { state.fontSize = state.lineHeight = null; return builder.refresh(); },
     template: ({ key }) => builder.setStyle({ template: key, accent: null, font: null }),
     accent: ({ color }) => builder.setStyle({ accent: color }),

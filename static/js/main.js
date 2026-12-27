@@ -1,4 +1,4 @@
-import { $, $$, api, app, dialog, field, html, run, saved, toast, when } from "./core.js";
+import { $, $$, api, app, dialog, field, fill, html, icon, run, saved, toast, when } from "./core.js";
 import * as builder from "./builder.js";
 import * as drawer from "./drawer.js";
 import * as home from "./home.js";
@@ -34,8 +34,8 @@ async function openSettings() {
     ${when(settings.has_key[id], html`<label class="check"><input type="checkbox" name="clear_${id}"> Remove</label>`)}</div>`;
   const cost = settings.usage.reduce((sum, u) => sum + (u.cost_usd || 0), 0), unknown = settings.usage.some((u) => u.cost_usd === null);
   dialog({
-    title: "⚙️ AI and app settings", wide: true,
-    body: html`<label class="field"><span>Look</span><select id="look">${[["dark", "🌙 Dark"], ["light", "☀️ Light"], ["auto", "🖥️ Same as my device"]].map(([key, name]) => html`<option value="${key}" ${key === window.theme.read() ? html`selected` : ""}>${name}</option>`)}</select></label>
+    title: "Settings", wide: true,
+    body: html`<label class="field"><span>Appearance</span><select id="look">${[["dark", "Dark"], ["light", "Light"], ["auto", "Same as my device"]].map(([key, name]) => html`<option value="${key}" ${key === window.theme.read() ? html`selected` : ""}>${name}</option>`)}</select></label>
       <p>AI is optional. Without it, the app ranks and fits your resume by itself. When you ask for an AI feature, your vault content and the job text are sent to the provider you choose here.</p>
       <label class="field"><span>Provider</span><select name="llm_provider">
         <option value="auto">First one with a key</option>
@@ -61,7 +61,12 @@ async function openSettings() {
 
 function setTheme(choice) {
   window.theme.set(choice);
-  $("#theme-button").textContent = document.documentElement.dataset.theme === "dark" ? "☀️" : "🌙";
+  showTheme();
+}
+function showTheme() {
+  const dark = document.documentElement.dataset.theme === "dark";
+  fill($("#theme-button"), icon(dark ? "sun" : "moon"));
+  $("#theme-button").setAttribute("aria-label", dark ? "Use the light theme" : "Use the dark theme");
 }
 
 $("#theme-button").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
@@ -75,14 +80,17 @@ $("#start-own").onclick = () => run(async () => {
   toast("Sample removed. Start with your details.", { action: "Undo", onAction: () => app.undo() });
 });
 
+for (const slot of $$("[data-icon]")) slot.prepend(fill(document.createElement("span"), icon(slot.dataset.icon)).firstChild);
+
 // A menu closes after a choice or a click elsewhere.
 document.addEventListener("click", (event) => $$("details.menu[open]").forEach((menu) => { if (!menu.contains(event.target) || event.target.closest(".menu > div")) menu.open = false; }));
 
 run(async () => {
-  setTheme(window.theme.read());
+  showTheme();
   Object.assign(app.job, saved.read().job);
   await app.load();
-  const markAi = () => { $("#settings-button").textContent = `${app.status.ai_provider ? "🟢" : "⚪"} Configure AI`; };
+  const names = { ...PROVIDERS, ollama: "Ollama" };
+  const markAi = () => { const { ai_provider: ai } = app.status; fill($("#settings-button"), html`<i class="dot ${ai ? "on" : ""}"></i>${ai ? `AI: ${names[ai] || ai}` : "Set up AI"}`); };
   markAi();
   app.listeners.push(markAi);
   await keepBrowserCopy(); // may bring the vault back, so it comes before anything is chosen from it

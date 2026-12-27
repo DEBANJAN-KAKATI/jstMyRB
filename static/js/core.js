@@ -1,4 +1,5 @@
 // Shared helpers: safe HTML, API calls, dialogs and messages.
+import { ICONS } from "./icons.js";
 
 const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escape = (value) => String(value).replace(/[&<>"']/g, (c) => ENTITIES[c]);
@@ -30,12 +31,7 @@ export const rich = (value) => {
   });
 };
 
-const ICONS = {
-  up: "M8 12V4M4.5 7.5 8 4l3.5 3.5", down: "M8 4v8M4.5 8.5 8 12l3.5-3.5", close: "M4 4l8 8M12 4l-8 8", plus: "M8 3v10M3 8h10",
-  copy: "M5.5 5.5v-3h8v8h-3M2.5 5.5h8v8h-8z", eye: "M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8zM8 6.2v3.6M6.2 8h3.6",
-  edit: "M10.5 3.5l2 2L6 12l-2.8.8L4 10z", download: "M8 3v7M5 7.5 8 10.5l3-3M3.5 13h9",
-};
-export const icon = (name) => html`<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+export const icon = (name) => new Markup(`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`);
 
 export const $ = (selector, root = document) => root.querySelector(selector);
 export const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
