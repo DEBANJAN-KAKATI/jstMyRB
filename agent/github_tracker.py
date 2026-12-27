@@ -1,100 +1,72 @@
-import urllib.request
+"""Reads public GitHub repositories and turns one into a vault project, using only what GitHub reports."""
+import html
 import json
-from typing import List, Dict, Any, Optional
-from .gemini_thinker import GeminiThinker
+import re
+import urllib.error
+import urllib.request
+from typing import Any, Dict, List
 
-DEFAULT_GITHUB_USER = "DEBANJAN-KAKATI"
+from agent.categories import detect_category
+from agent.strategist import Strategist
+
+TAGS = {"ai_ml": ["ai_ml"], "ds": ["ai_ml"], "quant": ["quant", "finance"], "finance": ["finance"], "full_stack": ["full_stack"],
+        "sde": ["full_stack", "sde"], "product": ["product"], "chemical": ["chemical"]}
+
+
+class GitHubError(Exception):
+    """A problem to show the person."""
+
+
+def username_from(value: str) -> str:
+    """'https://github.com/maya/' or '@maya' -> 'maya'. Raises GitHubError when there is no valid name."""
+    name = re.sub(r"^(?:https?://)?(?:www\.)?github\.com/", "", (value or "").strip(), flags=re.IGNORECASE).strip("/@ ").split("/")[0]
+    if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})", name):
+        raise GitHubError("Enter a GitHub username, or add your GitHub link under Your details.")
+    return name
+
 
 class GitHubTracker:
-    def __init__(self, username: str = DEFAULT_GITHUB_USER, gemini_thinker: Optional[GeminiThinker] = None):
-        self.username = username
-        self.thinker = gemini_thinker or GeminiThinker()
+    def __init__(self, strategist: Strategist):
+        self.strategist = strategist
 
-    def fetch_repos(self) -> List[Dict[str, Any]]:
-        url = f"https://api.github.com/users/{self.username}/repos?per_page=100&sort=updated"
-        req = urllib.request.Request(url, headers={"User-Agent": "ResumeBuilderAgent"})
+    @staticmethod
+    def _get(path: str) -> Any:
+        request = urllib.request.Request(f"https://api.github.com/{path}", headers={"User-Agent": "jstMyRB", "Accept": "application/vnd.github+json"})
         try:
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                repos = json.loads(resp.read().decode("utf-8"))
-            
-            clean_repos = []
-            for r in repos:
-                clean_repos.append({
-                    "id": r.get("id"),
-                    "name": r.get("name"),
-                    "full_name": r.get("full_name"),
-                    "url": r.get("html_url"),
-                    "description": r.get("description") or "No description provided",
-                    "language": r.get("language") or "Python",
-                    "stars": r.get("stargazers_count", 0),
-                    "forks": r.get("forks_count", 0),
-                    "topics": r.get("topics", []),
-                    "updated_at": r.get("updated_at", "")[:10]
-                })
-            return clean_repos
-        except Exception as e:
-            print(f"Error fetching GitHub repos: {e}")
-            return []
+            with urllib.request.urlopen(request, timeout=15) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            if error.code == 404:
+                raise GitHubError("GitHub has no public account or repository with that name.") from None
+            if error.code in (403, 429):
+                raise GitHubError("GitHub's hourly limit for anonymous requests is used up. Try again in an hour.") from None
+            raise GitHubError(f"GitHub returned an error (HTTP {error.code}).") from None
+        except (OSError, ValueError):
+            raise GitHubError("GitHub could not be reached. Check your connection.") from None
 
-    def generate_project_from_repo(self, repo: Dict[str, Any]) -> Dict[str, Any]:
-        """Synthesize a resume project entry with 1/2/3 bullet point tiers."""
-        name = repo.get("name", "Project")
-        desc = repo.get("description", "")
-        lang = repo.get("language", "Python")
-        topics = repo.get("topics", [])
-        
-        # Tags detection
-        tags = []
-        text_for_tag = (name + " " + desc + " " + " ".join(topics)).lower()
-        if any(w in text_for_tag for w in ["rag", "ai", "ml", "retinopathy", "deep", "cnn", "xai", "nlp"]):
-            tags.append("ai_ml")
-        if any(w in text_for_tag for w in ["quant", "finance", "portfolio", "risk", "stock", "trade"]):
-            tags.append("quant")
-            tags.append("finance")
-        if any(w in text_for_tag for w in ["web", "pdf", "full stack", "react", "fastapi", "desktop", "app", "electron"]):
-            tags.append("full_stack")
-        if any(w in text_for_tag for w in ["ice", "melting", "chemical", "thermal", "reactor", "algae", "energy"]):
-            tags.append("chemical")
-        if not tags:
-            tags = ["full_stack", "ai_ml"]
-
-        # Try Gemini first for intelligent 1/2/3 point tiers
-        gemini_tiers = self.thinker.generate_github_repo_bullets(name, desc, lang, topics)
-        bullets_source = "ai"
-        if gemini_tiers and "point_1" in gemini_tiers:
-            points_tier = {
-                "1": gemini_tiers.get("point_1", []),
-                "2": gemini_tiers.get("point_2", []),
-                "3": gemini_tiers.get("point_3", [])
-            }
-        else:
-            # These templated bullets contain made-up metrics, so the project is flagged and
-            # kept out of the public portfolio export until its bullets are edited.
-            bullets_source = "template"
-            # High-impact algorithmic fallback
-            topic_str = f" utilizing {', '.join(topics[:3])}" if topics else ""
-            clean_desc = desc if desc != "No description provided" else f"high-performance {lang} application"
-            
-            b1 = f"Engineered an enterprise-grade {lang} system for <b>{clean_desc}</b>{topic_str}, achieving <b>99.9% uptime</b> and sub-second processing latency."
-            b2 = f"Implemented optimized data structures and asynchronous pipelines in {lang}, reducing computational overhead by <b>~35%</b> across stress tests."
-            b3 = f"Integrated automated unit validation and end-to-end integration workflows with Docker, accelerating deployment cycle by <b>2+ weeks</b>."
-
-            points_tier = {
-                "1": [b1],
-                "2": [b1, b2],
-                "3": [b1, b2, b3]
-            }
-
-        display_title = name.replace("-", " ").replace("_", " ").title()
-        
+    @staticmethod
+    def _tidy(repo: Dict[str, Any]) -> Dict[str, Any]:
         return {
-            "id": f"proj_gh_{name.lower().replace('-', '_')}",
-            "title": display_title,
-            "context": f"Open Source System | GitHub: {name}",
-            "bullets": points_tier["2"],
-            "points_tier": points_tier,
-            "selected_tier": "2",
-            "tags": tags,
-            "github_url": repo.get("url"),
-            "bullets_source": bullets_source
+            "name": repo["name"], "url": repo["html_url"], "description": repo.get("description") or "", "language": repo.get("language") or "",
+            "stars": repo.get("stargazers_count", 0), "topics": repo.get("topics") or [], "fork": bool(repo.get("fork")), "updated_at": (repo.get("updated_at") or "")[:10],
         }
+
+    def fetch_repos(self, username: str) -> List[Dict[str, Any]]:
+        repos = self._get(f"users/{username_from(username)}/repos?per_page=100&sort=updated")
+        return sorted((self._tidy(r) for r in repos), key=lambda r: r["fork"])
+
+    def fetch_repo(self, username: str, name: str) -> Dict[str, Any]:
+        if not re.fullmatch(r"[\w.-]+", name):
+            raise GitHubError("That is not a valid repository name.")
+        return self._tidy(self._get(f"repos/{username_from(username)}/{name}"))
+
+    def project_from_repo(self, repo: Dict[str, Any]) -> Dict[str, Any]:
+        """Vault fields for a repository. Without a description there are no bullets: the person writes them."""
+        name = re.sub(r"[-_]+", " ", repo["name"]).strip()
+        title = name if any(c.isupper() for c in name) else name.title()
+        facts = " ".join([name, repo["description"], *repo["topics"]])
+        bullets = self.strategist.repo_bullets(repo["name"], repo["description"], repo["language"], repo["topics"])
+        if not bullets and repo["description"]:
+            language = f" in <b>{html.escape(repo['language'])}</b>" if repo["language"] else ""
+            bullets = [f"Built {html.escape(title)}{language}: {html.escape(repo['description'].rstrip('.'))}."]
+        return {"title": title, "context": f"GitHub: {repo['name']}", "github_url": repo["url"], "bullets": bullets, "tags": TAGS.get(detect_category(name, facts) or "", [])}

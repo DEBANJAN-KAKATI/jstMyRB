@@ -11,6 +11,7 @@ Portfolio sync endpoints (kept out of server.py so it only needs two lines):
 """
 import base64
 import binascii
+import copy
 import time
 import uuid
 from typing import Any, Callable, Dict, List, Optional
@@ -141,9 +142,9 @@ def create_portfolio_router(pm, load_settings: Callable[[], Dict[str, Any]], sav
         preview = previews.pop(req.import_id, None)
         if not preview:
             raise HTTPException(status_code=410, detail="This preview expired. Upload the export again.")
-        _, counts = apply_items(pm.data, preview["items"], req.keys)
+        merged, counts = apply_items(copy.deepcopy(pm.get_all()), preview["items"], req.keys)
         if counts["added"] or counts["updated"]:
-            pm.save(entity_type="linkedin_import", entity_id="linkedin_export")
+            pm.import_profile(merged, "Imported from LinkedIn")
         return {"status": "success", **counts}
 
     return router

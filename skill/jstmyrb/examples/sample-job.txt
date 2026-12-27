@@ -1,0 +1,17 @@
+Backend Engineer, Platform
+Contoso Freight (fictional)
+
+You will design and run the services behind our freight booking platform.
+
+What you will do
+- Build REST APIs in Python (FastAPI or Django) backed by PostgreSQL and Redis
+- Move batch workflows to event streaming with Kafka
+- Run services on Kubernetes in AWS, managed with Terraform
+- Improve observability, CI/CD and automated testing
+
+What we look for
+- 2+ years building backend services in Python or Go
+- Solid SQL and data modeling
+- Experience with Docker, Kubernetes and AWS
+- Clear written communication and code review habits
+- Nice to have: GraphQL, Snowflake

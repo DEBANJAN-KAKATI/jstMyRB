@@ -1,0 +1,17 @@
+{
+  "summary": "Backend engineer who builds and runs <b>Python</b> and <b>PostgreSQL</b> services in production, with a focus on API latency and reliable releases.",
+  "projects": [
+    "proj_transit",
+    "proj_infra",
+    "proj_ledger"
+  ],
+  "tiers": {
+    "exp_northwind": 3
+  },
+  "bullets": {
+    "proj_infra": [
+      "Created a <b>Go</b> command-line tool that provisions <b>AWS</b> test environments with <b>Terraform</b> in <b>4 minutes</b>.",
+      "Automated shutdown of unused environments with scheduled jobs, saving <b>$600 per month</b> in cloud spend."
+    ]
+  }
+}

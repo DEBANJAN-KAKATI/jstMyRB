@@ -4,7 +4,6 @@ output/
 *.pdf
 *.docx
 *.doc
-ResumeAgentPro.exe
 *.exe
 build/
 dist/
@@ -19,4 +18,14 @@ scratch_extracted_pages.json
 scratch_extract.py
 ils_slides_text.txt
 github_repos.json
-Start_ResumeAgentPro.bat
+Start_jstMyRB.bat
+
+# Private data and keys
+data/
+.env
+.env.*
+
+# Not needed to run the app
+tests/
+skill/release/
+skill/listing/

@@ -3,9 +3,11 @@ import io
 import json
 import os
 import sys
+import tempfile
 import unittest
 import zipfile
 
+os.environ["JSTMYRB_HOME"] = tempfile.mkdtemp()  # never touch the real vault
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from agent.portfolio_export import build_public_export, diff_exports, export_report, is_template_bullet  # noqa: E402

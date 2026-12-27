@@ -167,8 +167,10 @@ def export_report(profile: Dict[str, Any]) -> Dict[str, int]:
     return {"template_bullets_removed": template, "private_items_excluded": private}
 
 
-def _key(item: Dict[str, Any]) -> str:
-    return str(item.get("id") or item.get("title") or item.get("institution") or item.get("author") or "")
+def _key(section: str, item: Dict[str, Any]) -> str:
+    if section in ("experiences", "projects", "testimonials"):
+        return str(item.get("id") or item.get("title") or item.get("author") or "")
+    return str(item.get("title") or item.get("institution") or item.get("id") or "")
 
 
 def _label(section: str, item: Dict[str, Any]) -> str:
@@ -181,8 +183,8 @@ def diff_exports(old: Optional[Dict[str, Any]], new: Dict[str, Any]) -> Dict[str
     """Added / updated / removed items per section since the last publish."""
     added, updated, removed = [], [], []
     for section in SECTIONS:
-        before = {_key(i): i for i in ((old or {}).get(section) or [])}
-        after = {_key(i): i for i in (new.get(section) or [])}
+        before = {_key(section, i): i for i in ((old or {}).get(section) or [])}
+        after = {_key(section, i): i for i in (new.get(section) or [])}
         for k, item in after.items():
             if k not in before:
                 added.append({"section": section, "title": _label(section, item)})
