@@ -15,8 +15,13 @@ github_repos.json
 
 # Personal Candidate Data & Private Databases
 data/profile_store.json
-data/resume_agent.db
+data/*.db
+data/*.db-*
 data/settings.json
+
+# Files the skill makes when run in this folder
+/career_vault.json
+/resume-output/
 
 # API Keys, Secrets & Environment Variables
 .env
@@ -39,7 +44,6 @@ venv/
 # ==============================================================================
 # Executables & PyInstaller Artifacts (Large Binaries)
 # ==============================================================================
-ResumeAgentPro.exe
 *.exe
 build/
 dist/

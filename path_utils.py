@@ -1,84 +1,62 @@
+"""Where the app reads its bundled files and writes its data."""
 import os
-import sys
 import shutil
+import sys
+
+DATA_FILES = ("profile_store.json", "resume_agent.db", "settings.json")
+
 
 def get_base_dir() -> str:
-    """
-    Returns the application root directory.
-    When running as a PyInstaller bundle, returns the folder containing the .exe
-    (or sys._MEIPASS for read-only bundled assets).
-    """
-    if getattr(sys, 'frozen', False):
-        # The directory containing the .exe executable
+    """The app folder, or the folder holding the .exe in a PyInstaller build."""
+    if getattr(sys, "frozen", False):
         return os.path.dirname(sys.executable)
-    # The directory containing the script
     return os.path.dirname(os.path.abspath(__file__))
 
+
 def get_bundle_dir() -> str:
-    """
-    Returns the bundled assets directory (checks local base dir first if static/
-    exists next to .exe, otherwise sys._MEIPASS for PyInstaller onefile).
-    """
-    if getattr(sys, 'frozen', False):
-        base = get_base_dir()
-        if os.path.exists(os.path.join(base, "static")):
-            return base
-        if hasattr(sys, '_MEIPASS'):
-            return sys._MEIPASS
-        return base
-    return get_base_dir()
+    """The folder with static files, templates and the skill."""
+    base = get_base_dir()
+    if getattr(sys, "frozen", False) and not os.path.exists(os.path.join(base, "static")):
+        return getattr(sys, "_MEIPASS", base)
+    return base
+
 
 def is_serverless() -> bool:
-    """
-    Detects if running on Vercel or other serverless environment.
-    """
     return bool(os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"))
 
+
+def _writable(folder: str) -> bool:
+    probe = os.path.join(folder, ".write_test")
+    try:
+        os.makedirs(folder, exist_ok=True)
+        with open(probe, "w", encoding="utf-8") as handle:
+            handle.write("1")
+        os.remove(probe)
+        return True
+    except OSError:
+        return False
+
+
 def get_writable_dir(subfolder: str = "data") -> str:
-    """
-    Returns a guaranteed writable directory for SQLite databases, JSON profiles,
-    and generated outputs. On Vercel / serverless or read-only environments,
-    falls back to /tmp/resume_agent/<subfolder> and seeds initial profile data.
-    """
-    use_tmp = is_serverless()
-    base = get_base_dir()
-    target = os.path.join(base, subfolder)
+    """A folder the app can write to.
 
-    if not use_tmp:
-        try:
-            os.makedirs(target, exist_ok=True)
-            test_file = os.path.join(target, ".perm_test")
-            with open(test_file, "w") as f:
-                f.write("1")
-            os.remove(test_file)
-        except (OSError, IOError, PermissionError):
-            use_tmp = True
-
-    if use_tmp:
-        target = os.path.join("/tmp", "resume_agent", subfolder)
+    JSTMYRB_HOME moves it (the tests use this). On read-only hosts it falls back to
+    /tmp, copying in any data files that were deployed with the app.
+    """
+    home = os.environ.get("JSTMYRB_HOME")
+    if home:
+        target = os.path.join(home, subfolder)
         os.makedirs(target, exist_ok=True)
+        return target
+    local = os.path.join(get_base_dir(), subfolder)
+    if not is_serverless() and _writable(local):
+        return local
 
-    # Seed data files into writable directory if needed
+    target = os.path.join("/tmp", "resume_agent", subfolder)
+    os.makedirs(target, exist_ok=True)
     if subfolder == "data":
-        source_data_dir = os.path.join(get_bundle_dir(), "data")
-        if not os.path.exists(source_data_dir):
-            source_data_dir = os.path.join(get_base_dir(), "data")
-
-        for fname in ["profile_store.json", "resume_agent.db", "settings.json"]:
-            dest_file = os.path.join(target, fname)
-            src_file = os.path.join(source_data_dir, fname)
-            if not os.path.exists(dest_file):
-                if os.path.exists(src_file):
-                    try:
-                        shutil.copy2(src_file, dest_file)
-                    except Exception as e:
-                        print(f"Notice: could not copy {fname} to {dest_file}: {e}")
-                elif fname == "profile_store.json":
-                    example_src = os.path.join(source_data_dir, "profile_store.example.json")
-                    if os.path.exists(example_src):
-                        try:
-                            shutil.copy2(example_src, dest_file)
-                        except Exception as e:
-                            print(f"Notice: could not copy profile_store.example.json to {dest_file}: {e}")
-
+        for name in DATA_FILES:
+            source, copy = os.path.join(get_bundle_dir(), "data", name), os.path.join(target, name)
+            if os.path.exists(source) and not os.path.exists(copy):
+                shutil.copy2(source, copy)
     return target

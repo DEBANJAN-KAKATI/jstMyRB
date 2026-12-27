@@ -1,0 +1,50 @@
+{
+  "personal_info": {
+    "name": "YOUR NAME",
+    "email": "your.email@example.com",
+    "phone": "",
+    "linkedin": "",
+    "github": "",
+    "website": "",
+    "location": "City, Country"
+  },
+  "education": [
+    {
+      "institution": "University / Institute Name",
+      "degree": "Degree, Field of Study",
+      "duration": "Start – End",
+      "gpa": "",
+      "location": "City, Country"
+    }
+  ],
+  "coursework": {
+    "core": []
+  },
+  "skills": {
+    "programming": [],
+    "tools": []
+  },
+  "experiences": [
+    {
+      "id": "exp_1",
+      "role": "Job Title",
+      "company": "Company Name",
+      "duration": "Start – End",
+      "location": "City, Country",
+      "tags": [],
+      "bullets": []
+    }
+  ],
+  "projects": [
+    {
+      "id": "proj_1",
+      "title": "Project Title",
+      "context": "",
+      "tags": [],
+      "bullets": []
+    }
+  ],
+  "patents_certifications": [],
+  "pors_achievements": [],
+  "awards_medals": []
+}

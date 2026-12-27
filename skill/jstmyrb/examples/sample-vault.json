@@ -1,0 +1,285 @@
+{
+  "personal_info": {
+    "name": "Maya Fernandes",
+    "email": "maya.fernandes@example.com",
+    "phone": "+1 555 0142",
+    "linkedin": "https://linkedin.com/in/maya-fernandes-sample",
+    "github": "https://github.com/maya-fernandes-sample",
+    "location": "Austin, TX"
+  },
+  "education": [
+    {
+      "institution": "Lakeside State University",
+      "degree": "B.S. in Computer Science, Minor in Statistics",
+      "duration": "2018 – 2022",
+      "gpa": "3.7 / 4.0",
+      "location": "Austin, TX"
+    }
+  ],
+  "coursework": {
+    "computing": [
+      "Algorithms",
+      "Distributed Systems",
+      "Databases",
+      "Machine Learning"
+    ],
+    "mathematics": [
+      "Probability",
+      "Linear Algebra",
+      "Statistical Inference"
+    ]
+  },
+  "skills": {
+    "programming": [
+      "Python",
+      "SQL",
+      "TypeScript",
+      "Go",
+      "Bash"
+    ],
+    "backend_and_data": [
+      "FastAPI",
+      "PostgreSQL",
+      "Redis",
+      "Kafka",
+      "Airflow",
+      "Pandas"
+    ],
+    "cloud_and_tools": [
+      "AWS",
+      "Docker",
+      "Kubernetes",
+      "Terraform",
+      "GitHub Actions",
+      "Grafana"
+    ],
+    "machine_learning": [
+      "scikit-learn",
+      "PyTorch",
+      "XGBoost"
+    ]
+  },
+  "experiences": [
+    {
+      "id": "exp_northwind",
+      "role": "Software Engineer",
+      "company": "Northwind Logistics",
+      "duration": "Jul 2023 – Present",
+      "location": "Austin, TX",
+      "tags": [
+        "backend",
+        "cloud"
+      ],
+      "bullets": [
+        "Rebuilt the shipment tracking API with <b>FastAPI</b> and <b>PostgreSQL</b>, cutting median response time from <b>420 ms to 95 ms</b> for 1,200 warehouse users.",
+        "Moved nightly batch jobs to <b>Kafka</b> consumers on <b>Kubernetes</b>, so carriers see status changes in under <b>2 minutes</b> instead of the next day.",
+        "Introduced contract tests in <b>GitHub Actions</b> across 6 services, reducing failed releases from <b>9 to 2</b> per quarter."
+      ],
+      "points_tier": {
+        "1": [
+          "Rebuilt the shipment tracking API with <b>FastAPI</b> and <b>PostgreSQL</b>, cutting median response time from <b>420 ms to 95 ms</b> for 1,200 warehouse users."
+        ],
+        "2": [
+          "Rebuilt the shipment tracking API with <b>FastAPI</b> and <b>PostgreSQL</b>, cutting median response time from <b>420 ms to 95 ms</b> for 1,200 warehouse users.",
+          "Moved nightly batch jobs to <b>Kafka</b> consumers on <b>Kubernetes</b>, so carriers see status changes in under <b>2 minutes</b> instead of the next day."
+        ],
+        "3": [
+          "Rebuilt the shipment tracking API with <b>FastAPI</b> and <b>PostgreSQL</b>, cutting median response time from <b>420 ms to 95 ms</b> for 1,200 warehouse users.",
+          "Moved nightly batch jobs to <b>Kafka</b> consumers on <b>Kubernetes</b>, so carriers see status changes in under <b>2 minutes</b> instead of the next day.",
+          "Introduced contract tests in <b>GitHub Actions</b> across 6 services, reducing failed releases from <b>9 to 2</b> per quarter."
+        ]
+      }
+    },
+    {
+      "id": "exp_harbor",
+      "role": "Data Engineering Intern",
+      "company": "Harbor Health Analytics",
+      "duration": "May 2022 – Dec 2022",
+      "location": "Remote",
+      "tags": [
+        "data"
+      ],
+      "bullets": [
+        "Built <b>Airflow</b> pipelines in <b>Python</b> that load 14 clinic data feeds, replacing <b>11 hours</b> of manual spreadsheet work each week.",
+        "Wrote <b>SQL</b> data quality checks that caught <b>37</b> broken feeds before they reached the reporting dashboard.",
+        "Documented the warehouse schema for 9 analysts, who then answered most of their own data questions."
+      ],
+      "points_tier": {
+        "1": [
+          "Built <b>Airflow</b> pipelines in <b>Python</b> that load 14 clinic data feeds, replacing <b>11 hours</b> of manual spreadsheet work each week."
+        ],
+        "2": [
+          "Built <b>Airflow</b> pipelines in <b>Python</b> that load 14 clinic data feeds, replacing <b>11 hours</b> of manual spreadsheet work each week.",
+          "Wrote <b>SQL</b> data quality checks that caught <b>37</b> broken feeds before they reached the reporting dashboard."
+        ],
+        "3": [
+          "Built <b>Airflow</b> pipelines in <b>Python</b> that load 14 clinic data feeds, replacing <b>11 hours</b> of manual spreadsheet work each week.",
+          "Wrote <b>SQL</b> data quality checks that caught <b>37</b> broken feeds before they reached the reporting dashboard.",
+          "Documented the warehouse schema for 9 analysts, who then answered most of their own data questions."
+        ]
+      }
+    },
+    {
+      "id": "exp_library",
+      "role": "Student IT Assistant",
+      "company": "Lakeside State University Library",
+      "duration": "Sep 2020 – May 2022",
+      "location": "Austin, TX",
+      "tags": [
+        "support"
+      ],
+      "bullets": [
+        "Resolved about <b>30 support tickets</b> per week for students and staff using a shared Zendesk queue.",
+        "Automated laptop imaging with <b>Bash</b> scripts, cutting setup time per device from <b>50 to 15 minutes</b>."
+      ],
+      "points_tier": {
+        "1": [
+          "Resolved about <b>30 support tickets</b> per week for students and staff using a shared Zendesk queue."
+        ],
+        "2": [
+          "Resolved about <b>30 support tickets</b> per week for students and staff using a shared Zendesk queue.",
+          "Automated laptop imaging with <b>Bash</b> scripts, cutting setup time per device from <b>50 to 15 minutes</b>."
+        ],
+        "3": [
+          "Resolved about <b>30 support tickets</b> per week for students and staff using a shared Zendesk queue.",
+          "Automated laptop imaging with <b>Bash</b> scripts, cutting setup time per device from <b>50 to 15 minutes</b>."
+        ]
+      }
+    }
+  ],
+  "projects": [
+    {
+      "id": "proj_transit",
+      "title": "Transit Delay Forecaster",
+      "context": "Personal project, Python and XGBoost",
+      "tags": [
+        "machine_learning",
+        "data"
+      ],
+      "bullets": [
+        "Trained an <b>XGBoost</b> model on 2.1 million bus arrival records that predicts delays within <b>3 minutes</b> for 81% of trips.",
+        "Served forecasts through a <b>FastAPI</b> endpoint with <b>Redis</b> caching, handling 300 requests per second in load tests.",
+        "Tracked model drift in <b>Grafana</b> and scheduled weekly retraining with <b>Airflow</b>."
+      ],
+      "points_tier": {
+        "1": [
+          "Trained an <b>XGBoost</b> model on 2.1 million bus arrival records that predicts delays within <b>3 minutes</b> for 81% of trips."
+        ],
+        "2": [
+          "Trained an <b>XGBoost</b> model on 2.1 million bus arrival records that predicts delays within <b>3 minutes</b> for 81% of trips.",
+          "Served forecasts through a <b>FastAPI</b> endpoint with <b>Redis</b> caching, handling 300 requests per second in load tests."
+        ],
+        "3": [
+          "Trained an <b>XGBoost</b> model on 2.1 million bus arrival records that predicts delays within <b>3 minutes</b> for 81% of trips.",
+          "Served forecasts through a <b>FastAPI</b> endpoint with <b>Redis</b> caching, handling 300 requests per second in load tests.",
+          "Tracked model drift in <b>Grafana</b> and scheduled weekly retraining with <b>Airflow</b>."
+        ]
+      }
+    },
+    {
+      "id": "proj_ledger",
+      "title": "Shared Expenses Ledger",
+      "context": "Full-stack web app, TypeScript and PostgreSQL",
+      "tags": [
+        "web",
+        "full_stack"
+      ],
+      "bullets": [
+        "Developed a <b>TypeScript</b> and <b>PostgreSQL</b> app used by <b>140 students</b> to split rent and bills.",
+        "Designed an append-only ledger with database constraints, using property-based tests to rule out unbalanced entries.",
+        "Reduced page load to <b>0.8 seconds</b> on 3G by sending rendered HTML and 42 KB of script."
+      ],
+      "points_tier": {
+        "1": [
+          "Developed a <b>TypeScript</b> and <b>PostgreSQL</b> app used by <b>140 students</b> to split rent and bills."
+        ],
+        "2": [
+          "Developed a <b>TypeScript</b> and <b>PostgreSQL</b> app used by <b>140 students</b> to split rent and bills.",
+          "Designed an append-only ledger with database constraints, using property-based tests to rule out unbalanced entries."
+        ],
+        "3": [
+          "Developed a <b>TypeScript</b> and <b>PostgreSQL</b> app used by <b>140 students</b> to split rent and bills.",
+          "Designed an append-only ledger with database constraints, using property-based tests to rule out unbalanced entries.",
+          "Reduced page load to <b>0.8 seconds</b> on 3G by sending rendered HTML and 42 KB of script."
+        ]
+      }
+    },
+    {
+      "id": "proj_infra",
+      "title": "One-Command Dev Environments",
+      "context": "Open source tool, Go and Terraform",
+      "tags": [
+        "cloud",
+        "devops"
+      ],
+      "bullets": [
+        "Created a <b>Go</b> command-line tool that provisions <b>AWS</b> test environments with <b>Terraform</b> in <b>4 minutes</b>.",
+        "Cut the team's idle cloud spend by <b>$600 per month</b> by shutting down unused environments with scheduled jobs."
+      ],
+      "points_tier": {
+        "1": [
+          "Created a <b>Go</b> command-line tool that provisions <b>AWS</b> test environments with <b>Terraform</b> in <b>4 minutes</b>."
+        ],
+        "2": [
+          "Created a <b>Go</b> command-line tool that provisions <b>AWS</b> test environments with <b>Terraform</b> in <b>4 minutes</b>.",
+          "Cut the team's idle cloud spend by <b>$600 per month</b> by shutting down unused environments with scheduled jobs."
+        ],
+        "3": [
+          "Created a <b>Go</b> command-line tool that provisions <b>AWS</b> test environments with <b>Terraform</b> in <b>4 minutes</b>.",
+          "Cut the team's idle cloud spend by <b>$600 per month</b> by shutting down unused environments with scheduled jobs."
+        ]
+      }
+    },
+    {
+      "id": "proj_reviews",
+      "title": "Course Review Topic Explorer",
+      "context": "Class project, natural language processing",
+      "tags": [
+        "machine_learning"
+      ],
+      "bullets": [
+        "Clustered <b>18,000</b> course reviews with <b>scikit-learn</b> to surface recurring topics for the curriculum committee.",
+        "Presented findings to 5 faculty members, leading to a revised introductory syllabus."
+      ],
+      "points_tier": {
+        "1": [
+          "Clustered <b>18,000</b> course reviews with <b>scikit-learn</b> to surface recurring topics for the curriculum committee."
+        ],
+        "2": [
+          "Clustered <b>18,000</b> course reviews with <b>scikit-learn</b> to surface recurring topics for the curriculum committee.",
+          "Presented findings to 5 faculty members, leading to a revised introductory syllabus."
+        ],
+        "3": [
+          "Clustered <b>18,000</b> course reviews with <b>scikit-learn</b> to surface recurring topics for the curriculum committee.",
+          "Presented findings to 5 faculty members, leading to a revised introductory syllabus."
+        ]
+      }
+    }
+  ],
+  "patents_certifications": [
+    {
+      "type": "Certification",
+      "title": "AWS Certified Developer, Associate",
+      "details": "Issued March 2024",
+      "tags": [
+        "cloud"
+      ]
+    }
+  ],
+  "pors_achievements": [
+    {
+      "title": "President, Women in Computing",
+      "details": "Led a 60-member chapter and organized 8 workshops in one year",
+      "tags": [
+        "leadership"
+      ]
+    }
+  ],
+  "awards_medals": [
+    {
+      "title": "Lakeside Hackathon",
+      "details": "First place among 45 teams, 2021",
+      "tags": []
+    }
+  ]
+}

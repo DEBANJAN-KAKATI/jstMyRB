@@ -1,201 +1,222 @@
+"""Reads and changes the career vault."""
 import os
-import sys
-import json
-import shutil
-from typing import Dict, Any, List, Optional
-from path_utils import get_base_dir, get_bundle_dir, get_writable_dir
-
-PERSISTENT_STORE_DIR = get_writable_dir("data")
-PERSISTENT_STORE_PATH = os.path.join(PERSISTENT_STORE_DIR, "profile_store.json")
-BUNDLED_STORE_PATH = os.path.join(get_bundle_dir(), "data", "profile_store.json")
+import re
+import threading
+import uuid
+from typing import Any, Dict, List, Optional
 
 from agent.db import db
+from agent.skill_core import planner, text, vault
+from path_utils import get_bundle_dir, get_writable_dir
+
+STORE_PATH = os.path.join(get_writable_dir("data"), "profile_store.json")
+SAMPLE_PATH = os.path.join(get_bundle_dir(), "skill", "jstmyrb", "examples", "sample-vault.json")
+
+# What each list section stores, the field it cannot do without, and its id prefix.
+SECTIONS: Dict[str, Dict[str, Any]] = {
+    "education": {"fields": ("institution", "degree", "duration", "gpa", "location"), "required": ("institution",), "prefix": "edu"},
+    "experiences": {"fields": ("role", "company", "duration", "location"), "required": ("role", "company"), "prefix": "exp", "bullets": True},
+    "projects": {"fields": ("title", "context", "github_url"), "required": ("title",), "prefix": "proj", "bullets": True},
+    "patents_certifications": {"fields": ("type", "title", "details", "url", "date"), "required": ("title",), "prefix": "cert"},
+    "pors_achievements": {"fields": ("title", "details", "url", "date"), "required": ("title",), "prefix": "ach"},
+    "awards_medals": {"fields": ("title", "details", "url", "date"), "required": ("title",), "prefix": "award"},
+}
+GROUPS = ("skills", "coursework")
+INFO_FIELDS = ("name", "email", "phone", "linkedin", "github", "website", "location")
+
+
+def new_id(prefix: str) -> str:
+    return f"{prefix}_{uuid.uuid4().hex[:8]}"
+
+
+def _entries(values: List[Any]) -> List[str]:
+    return list(dict.fromkeys(v for v in (text.plain(x) for x in values) if v))
+
 
 class ProfileManager:
-    def __init__(self, path: Optional[str] = None):
-        self.path = path or PERSISTENT_STORE_PATH
-        self._ensure_store_exists()
-        loaded = db.load_profile()
-        if loaded:
-            self.data = loaded
-        else:
-            self.data = self._load()
-            if self.data:
-                db.save_profile(self.data, entity_type="initial", entity_id="migration")
+    def __init__(self) -> None:
+        self._lock = threading.RLock()
+        stored = db.load_profile()
+        source = stored or self._first_vault()
+        self.data = self._normalise(source)
+        if self.data != stored:
+            self.save("Updated the vault format" if stored else "Created")
 
-    def _ensure_store_exists(self):
-        os.makedirs(os.path.dirname(self.path), exist_ok=True)
-        if not os.path.exists(self.path):
-            if os.path.exists(BUNDLED_STORE_PATH):
-                shutil.copy2(BUNDLED_STORE_PATH, self.path)
-            else:
-                with open(self.path, "w", encoding="utf-8") as f:
-                    json.dump({}, f)
+    @staticmethod
+    def _first_vault() -> Dict[str, Any]:
+        """An existing profile_store.json, or the fictional sample for a new install."""
+        if os.path.exists(STORE_PATH):
+            try:
+                data = vault.load_json(STORE_PATH)
+                if data:
+                    vault.ensure_shape(data)
+                    return data
+            except vault.VaultError as error:
+                os.replace(STORE_PATH, STORE_PATH + ".broken")
+                print(f"profile_store.json could not be used ({error}). It was kept as profile_store.json.broken.")
+        return {**vault.load_json(SAMPLE_PATH), "_meta": {"sample": True}}
 
-    def _load(self) -> Dict[str, Any]:
-        if not os.path.exists(self.path):
-            return {}
-        with open(self.path, "r", encoding="utf-8") as f:
-            return json.load(f)
+    @staticmethod
+    def _normalise(data: Dict[str, Any]) -> Dict[str, Any]:
+        data = vault.ensure_shape(data)
+        for section, spec in SECTIONS.items():
+            for item in data[section]:
+                item.setdefault("id", new_id(spec["prefix"]))
+                if spec.get("bullets"):
+                    item["points_tier"] = vault.tiers_for(item)
+                    item["selected_tier"] = str(item.get("selected_tier")) if str(item.get("selected_tier")) in ("1", "2", "3") else "2"
+                    item["bullets"] = item.get("bullets") or item["points_tier"]["3"]
+        return data
 
-    def save(self, entity_type: str = "general", entity_id: str = "update", diff: Optional[Dict[str, Any]] = None):
-        db.save_profile(self.data, entity_type=entity_type, entity_id=entity_id, diff=diff)
+    def save(self, reason: str = "Edited") -> None:
+        db.save_profile(self.data, reason)
+        try:  # a readable copy next to the database
+            vault.save_json(STORE_PATH, self.data)
+        except OSError as error:
+            print(f"Could not write {STORE_PATH}: {error}")
 
     def get_all(self) -> Dict[str, Any]:
         return self.data
 
-    def update_personal_info(self, info: Dict[str, str]):
-        self.data["personal_info"].update(info)
-        self.save()
+    def is_sample(self) -> bool:
+        return bool((self.data.get("_meta") or {}).get("sample")) or vault.looks_like_placeholder(self.data["personal_info"].get("name"))
 
-    def add_skill(self, category: str, skill_text: str):
-        if category not in self.data["skills"]:
-            self.data["skills"][category] = []
-        if skill_text not in self.data["skills"][category]:
-            self.data["skills"][category].append(skill_text)
-            self.save()
+    # -- whole vault --------------------------------------------------------
+    def import_profile(self, new_data: Any, reason: str = "Imported a vault") -> None:
+        """Replace the vault. Raises VaultError, changing nothing, if the data is not a vault."""
+        data = self._normalise(new_data)
+        if not any(data[key] for key in ("personal_info", "skills", *SECTIONS)):
+            raise vault.VaultError("This file has no resume sections, so nothing was imported.")
+        with self._lock:
+            self.data = data
+            self.save(reason)
 
-    def update_skill_category(self, category: str, skills_list: List[str]):
-        if "skills" not in self.data:
-            self.data["skills"] = {}
-        target_key = category
-        for k in self.data["skills"].keys():
-            if k.lower() == category.lower() or k.replace('_', ' ').lower() == category.replace('_', ' ').lower():
-                target_key = k
-                break
-        self.data["skills"][target_key] = skills_list
-        self.save()
+    def start_blank(self) -> None:
+        with self._lock:
+            self.data = self._normalise({"personal_info": {key: "" for key in INFO_FIELDS}})
+            self.save("Started a new vault")
 
-    def delete_skill_category(self, category: str):
-        if "skills" in self.data:
-            target_key = None
-            for k in self.data["skills"].keys():
-                if k.lower() == category.lower() or k.replace('_', ' ').lower() == category.replace('_', ' ').lower():
-                    target_key = k
-                    break
-            if target_key and target_key in self.data["skills"]:
-                del self.data["skills"][target_key]
-                self.save()
-
-    def add_coursework(self, category: str, course_name: str):
-        if category not in self.data["coursework"]:
-            self.data["coursework"][category] = []
-        if course_name not in self.data["coursework"][category]:
-            self.data["coursework"][category].append(course_name)
-            self.save()
-
-    def add_experience(self, exp: Dict[str, Any]):
-        if "id" not in exp:
-            exp["id"] = f"exp_{len(self.data['experiences']) + 1}"
-        bullets = exp.get("bullets", [])
-        if "points_tier" not in exp:
-            exp["points_tier"] = {
-                "1": bullets[:1] if bullets else ["Key leadership and delivery contribution."],
-                "2": bullets[:2] if len(bullets) >= 2 else bullets,
-                "3": bullets[:3] if len(bullets) >= 3 else bullets
-            }
-        exp["selected_tier"] = exp.get("selected_tier", "2")
-        self.data["experiences"].insert(0, exp)
-        self.save()
-
-    def add_project(self, proj: Dict[str, Any]):
-        if "id" not in proj:
-            proj["id"] = f"proj_{len(self.data['projects']) + 1}"
-        bullets = proj.get("bullets", [])
-        if "points_tier" not in proj:
-            exp_b = bullets
-            proj["points_tier"] = {
-                "1": exp_b[:1] if exp_b else ["Engineered full-scale production system."],
-                "2": exp_b[:2] if len(exp_b) >= 2 else exp_b,
-                "3": exp_b[:3] if len(exp_b) >= 3 else exp_b
-            }
-        proj["selected_tier"] = proj.get("selected_tier", "2")
-
-        existing_idx = next((i for i, p in enumerate(self.data["projects"]) if p["title"].lower() == proj["title"].lower()), None)
-        if existing_idx is not None:
-            self.data["projects"][existing_idx] = proj
-        else:
-            self.data["projects"].insert(0, proj)
-        self.save()
-
-    def update_project(self, proj_id: str, updated_data: Dict[str, Any]) -> bool:
-        for idx, p in enumerate(self.data.get("projects", [])):
-            if p.get("id") == proj_id:
-                p.update(updated_data)
-                # Edited by hand: templated bullets no longer block the portfolio export.
-                if ("bullets" in updated_data or "points_tier" in updated_data) and p.get("bullets_source") == "template":
-                    p["bullets_source"] = "manual"
-                # re-sync bullets from selected tier
-                tier = p.get("selected_tier", "2")
-                if "points_tier" in p and tier in p["points_tier"]:
-                    p["bullets"] = p["points_tier"][tier]
-                self.save()
-                return True
-        return False
-
-    def update_experience(self, exp_id: str, updated_data: Dict[str, Any]) -> bool:
-        for idx, e in enumerate(self.data.get("experiences", [])):
-            if e.get("id") == exp_id:
-                e.update(updated_data)
-                if ("bullets" in updated_data or "points_tier" in updated_data) and e.get("bullets_source") == "template":
-                    e["bullets_source"] = "manual"
-                tier = e.get("selected_tier", "2")
-                if "points_tier" in e and tier in e["points_tier"]:
-                    e["bullets"] = e["points_tier"][tier]
-                self.save()
-                return True
-        return False
-
-    def update_item(self, section: str, item_id_or_idx: Any, updated_data: Dict[str, Any]) -> bool:
-        sec = self.data.get(section)
-        if sec is None:
+    def restore(self, version_id: int) -> bool:
+        previous = db.get_version(version_id)
+        if previous is None:
             return False
-        if isinstance(sec, list):
-            for idx, item in enumerate(sec):
-                if isinstance(item, dict) and (item.get("id") == item_id_or_idx or item.get("title") == item_id_or_idx or str(idx) == str(item_id_or_idx)):
-                    item.update(updated_data)
-                    self.save()
-                    return True
-        elif isinstance(sec, dict):
-            sec[str(item_id_or_idx)] = updated_data
-            self.save()
-            return True
-        return False
+        with self._lock:
+            self.data = self._normalise(previous)
+            self.save("Restored an earlier version")
+        return True
+
+    # -- contact details ------------------------------------------------------
+    def update_personal_info(self, info: Dict[str, Any]) -> Dict[str, Any]:
+        with self._lock:
+            self.data["personal_info"].update({k: text.plain(v) for k, v in info.items() if k in INFO_FIELDS})
+            self._not_sample()
+            self.save("Edited contact details")
+        return self.data["personal_info"]
+
+    def _not_sample(self) -> None:
+        if isinstance(self.data.get("_meta"), dict):
+            self.data["_meta"].pop("sample", None)
+
+    # -- skills and coursework --------------------------------------------------
+    def _group_key(self, kind: str, name: str) -> Optional[str]:
+        def key(value: str) -> str:
+            return re.sub(r"[\s_]+", " ", value).strip().lower()
+        return next((k for k in self.data[kind] if key(k) == key(name)), None)
+
+    def save_group(self, kind: str, name: str, entries: List[Any], old_name: str = "") -> str:
+        """Create or replace a group. With old_name, rename it in place."""
+        name = text.plain(name)
+        if not name:
+            raise ValueError("Give the group a name.")
+        with self._lock:
+            old = self._group_key(kind, old_name) if old_name else None
+            same = self._group_key(kind, name)
+            if same and old_name and same != old:
+                raise ValueError(f'There is already a group called "{name}".')
+            if old and planner.label(old) == name:
+                target = old  # only the label was sent back: keep a key such as "web_tools"
+            else:
+                target = same if same and not old else name
+            groups = self.data[kind]
+            if old:
+                self.data[kind] = {(target if k == old else k): (_entries(entries) if k == old else v) for k, v in groups.items()}
+            else:
+                groups[target] = _entries(entries)
+            self.save(f"Edited {kind}")
+        return target
+
+    def delete_group(self, kind: str, name: str) -> bool:
+        with self._lock:
+            key = self._group_key(kind, name)
+            if key is None:
+                return False
+            del self.data[kind][key]
+            self.save(f"Deleted a {kind} group")
+        return True
+
+    # -- list sections ------------------------------------------------------------
+    @staticmethod
+    def _clean(section: str, values: Dict[str, Any]) -> Dict[str, Any]:
+        spec = SECTIONS[section]
+        out: Dict[str, Any] = {k: text.plain(values[k]) for k in spec["fields"] if k in values}
+        if "tags" in values:
+            out["tags"] = _entries(values["tags"] or [])
+        if values.get("visibility") in ("public", "private"):
+            out["visibility"] = values["visibility"]
+        if spec.get("bullets") and ("bullets" in values or "points_tier" in values):
+            bullets = [b.strip() for b in values.get("bullets") or [] if text.plain(b)]
+            tiers = vault.tiers_for({"bullets": bullets, "points_tier": values.get("points_tier")})
+            out.update(points_tier=tiers, bullets=bullets or tiers["3"])
+        return out
+
+    def _check(self, section: str, item: Dict[str, Any]) -> None:
+        missing = [f for f in SECTIONS[section]["required"] if not text.plain(item.get(f))]
+        if missing:
+            raise ValueError(f"Fill in: {', '.join(missing)}.")
+
+    def add_item(self, section: str, values: Dict[str, Any], extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        item = {"id": new_id(SECTIONS[section]["prefix"]), **self._clean(section, values), **(extra or {})}
+        self._check(section, item)
+        if SECTIONS[section].get("bullets"):
+            item.setdefault("points_tier", vault.tiers_for(item))
+            item.setdefault("bullets", [])
+            item.setdefault("selected_tier", "2")
+            item.setdefault("tags", [])
+        with self._lock:
+            self.data[section].insert(0, item)
+            self.save(f"Added to {section.replace('_', ' ')}")
+        return item
+
+    def update_item(self, section: str, item_id: str, values: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        with self._lock:
+            item = next((i for i in self.data[section] if i["id"] == item_id), None)
+            if item is None:
+                return None
+            changes = self._clean(section, values)
+            self._check(section, {**item, **changes})
+            if "bullets" in changes and item.get("bullets_source") == "template":
+                item["bullets_source"] = "manual"  # edited by hand, so the portfolio export may include it
+            item.update(changes)
+            self.save(f"Edited {section.replace('_', ' ')}")
+        return item
+
+    def replace_bullet(self, section: str, item_id: str, old: str, new: str) -> Optional[Dict[str, Any]]:
+        """Swap one bullet everywhere it appears in an entry."""
+        item = next((i for i in self.data[section] if i["id"] == item_id), None)
+        if item is None or not text.plain(new) or not any(old in tier for tier in item["points_tier"].values()):
+            return None
+
+        def swap(bullets: List[str]) -> List[str]:
+            return [new.strip() if b == old else b for b in bullets]
+
+        tiers = {key: swap(tier) for key, tier in item["points_tier"].items()}
+        return self.update_item(section, item_id, {"points_tier": tiers, "bullets": swap(item["bullets"])})
 
     def delete_item(self, section: str, item_id: str) -> bool:
-        sec = self.data.get(section)
-        if isinstance(sec, list):
-            self.data[section] = [item for item in sec if not (isinstance(item, dict) and (item.get("id") == item_id or item.get("title") == item_id))]
-            self.save()
-            return True
-        return False
-
-    def add_por(self, item: Dict[str, Any]):
-        if "pors_achievements" not in self.data:
-            self.data["pors_achievements"] = []
-        self.data["pors_achievements"].insert(0, item)
-        self.save()
-
-    def add_award_medal(self, item: Dict[str, Any]):
-        if "awards_medals" not in self.data:
-            self.data["awards_medals"] = []
-        self.data["awards_medals"].insert(0, item)
-        self.save()
-
-    def add_patent_certification(self, item: Dict[str, Any]):
-        if "patents_certifications" not in self.data:
-            self.data["patents_certifications"] = []
-        self.data["patents_certifications"].insert(0, item)
-        self.save()
-
-    def import_profile(self, new_data: Dict[str, Any]) -> bool:
-        if isinstance(new_data, dict) and new_data:
-            self.data = new_data
-            self.save(entity_type="import", entity_id="vault_import")
-            try:
-                with open(self.path, "w", encoding="utf-8") as f:
-                    json.dump(self.data, f, indent=2)
-            except Exception as e:
-                print(f"Error saving imported profile to file: {e}")
-            return True
-        return False
+        with self._lock:
+            kept = [i for i in self.data[section] if i["id"] != item_id]
+            if len(kept) == len(self.data[section]):
+                return False
+            self.data[section] = kept
+            self.save(f"Deleted from {section.replace('_', ' ')}")
+        return True

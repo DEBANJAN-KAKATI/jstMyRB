@@ -1,227 +1,92 @@
-# 📄 JstMyRB — Elite 1-Page Resume Builder & Career OS
+# jstMyRB
 
-An end-to-end, high-performance **Career Operating System & 1-Page Resume Engine** engineered with **High-Density Quantitative & Technical Specifications**. Built with **FastAPI**, **Vanilla CSS**, and a **Multi-LLM Router**, JstMyRB delivers mathematically guaranteed 1-page document fit, subword BM25 vector retrieval, Google XYZ bullet point polishing, an ATS compliance engine, an application recruitment Kanban CRM, and executive cover letter synthesis—fully responsive on mobile phones and ready for zero-config serverless deployment on **Vercel**.
+Build a one-page resume for each job from a single record of your career. jstMyRB runs on your computer and works without an account or an API key.
 
----
+It comes in two forms that share the same engine:
 
-## 📌 Problem Context & Motivation
+- **The web app**, in this folder.
+- **An agent skill** in [`skill/jstmyrb`](skill/jstmyrb), for Claude Code and other agents that read `SKILL.md`.
 
-In competitive recruitment domains—such as Quantitative Finance, AI/ML Engineering, Systems Programming, and High-Throughput Engineering—recruiters spend an average of **6 seconds** reviewing a resume. Exceeding a single page or presenting unquantified, passive bullet points leads to immediate screening rejection.
+![A tailored one-page resume](skill/listing/1-one-page-resume.png)
 
-Traditional resume builders suffer from severe architectural limitations:
-1. **Uncontrolled Overflow**: Dynamic font sizes and variable bullet lengths cause documents to spill over into a second page with an awkward 2-line spillover.
-2. **One-Size-Fits-All Content**: Candidates maintain multiple fragmented Word or LaTeX files, making it tedious to adapt bullet depth to specific role archetypes (Quant vs. ML vs. SDE).
-3. **Black-Box AI Hallucinations**: Standard LLM resume tools invent fake metrics, fabricate credentials, or alter verified historical facts.
-4. **Desktop-Only Interfaces**: Most builders fail completely on mobile phone viewports, making fast edits or last-minute application tracking impossible on the go.
+## Start the app
 
-**JstMyRB** solves this by establishing a centralized **Career Storage Vault** coupled with deterministic 1/2/3 point tiers, real-time page-crease boundary detection, BM25 local semantic retrieval, strict Google XYZ bullet critique, recruitment CRM pipeline tracking, and mobile-optimized touch controls.
+You need Python 3.10 or newer.
 
----
-
-## 📐 System Architecture
-
-```
-                                  ┌───────────────────────────┐
-                                  │      Job Description      │
-                                  └─────────────┬─────────────┘
-                                                │
-                                                ▼
-┌───────────────────────────┐     ┌───────────────────────────┐     ┌───────────────────────────┐
-│   Career Storage Vault    │────▶│    Local BM25 Semantic    │────▶│     Multi-LLM Router      │
-│ (SQLite / Master Profile) │     │     Retrieval Engine      │     │  Gemini / Claude / GPT /  │
-└───────────────────────────┘     └───────────────────────────┘     │      Ollama (Local)       │
-                                                │                   └─────────────┬─────────────┘
-                                                ▼                                 │
-                                  ┌───────────────────────────┐                   │
-                                  │   Deterministic Tailor    │◀──────────────────┘
-                                  │ (1/2/3 Pt Tier Selection) │
-                                  └─────────────┬─────────────┘
-                                                │
-                                                ▼
-                                  ┌───────────────────────────┐
-                                  │   Resume & Cover Letter   │
-                                  │     Jinja2 Renderers      │
-                                  └─────────────┬─────────────┘
-                                                │
-                        ┌───────────────────────┴───────────────────────┐
-                        ▼                                               ▼
-          ┌───────────────────────────┐                   ┌───────────────────────────┐
-          │     ATS Scorer (0-100)    │                   │   Interactive 1-Page      │
-          │  & Google XYZ Critic      │                   │   Canvas with Auto-Fit    │
-          └───────────────────────────┘                   └───────────────────────────┘
-```
-
----
-
-## ✨ Core Features & Technical Innovations
-
-### 1. 📏 High-Density Typography & 1-Page Crease Guarantee
-* **A4 Mathematical Density**: Engineered to high-density quantitative specifications with customizable 9.0pt–10.2pt font scale and 1.10–1.24 line spacing.
-* **Real-Time Visual Crease Line**: An active boundary detector highlights the exact 11.69in A4 cutoff line, instantly signaling whether content fits within one page or risks spilling over.
-* **Dual Output Engines**: Simultaneously generates pixel-perfect web HTML for live browser printing and clean, modular LaTeX source code (`.tex`) compatible with TeXLive and Overleaf.
-
-### 2. 🗄️ Centralized Career Storage Vault with 1/2/3 Point Tiers
-* **Multi-Tier Bullet Compression**: Every technical project and internship experience stores discrete 1-point, 2-point, and 3-point bullet variations. Candidates dynamically adjust density to fit available space without manual rewriting.
-* **ACID SQLite Database**: Backed by SQLite with structured JSON migrations, storing technical projects (Distributed Systems, Cloud Architecture, Deep Learning, Quantitative Analytics), internships, certifications, coursework, and honors.
-* **Audit Diff History**: Every update logs an immutable diff entry in `vault_versions` for change auditing and rollback.
-
-### 3. ⚡ Local Semantic Retrieval Engine (Zero-Dependency BM25)
-* **Subword TF-IDF Vector Space**: Features an embedded, zero-dependency BM25 retrieval engine ([agent/embeddings_engine.py](file:///d:/New%20folder/PYTHON/JstResumeBuilder/agent/embeddings_engine.py)) with Robertson-Spärck Jones IDF and n-gram subword tokenization.
-* **Instant Keyword Alignment**: Scores candidate projects against target Job Descriptions in **< 4 milliseconds**, ensuring the most relevant technical accomplishments are prioritized without requiring remote API calls.
-
-### 4. 🧠 Multi-LLM Strategic Router with Free & Offline Fallbacks
-* **Unified Provider Interface**: Dynamically routes prompt requests across **Google Gemini (2.0 Flash / 1.5 Pro)**, **Anthropic Claude (3.5 Sonnet / Haiku)**, **OpenAI (GPT-4o / 4o-mini)**, and **Local Ollama** (`http://localhost:11434`).
-* **Deterministic Rule-Based Fallback**: If no API keys are provided or the device is offline, JstMyRB smoothly falls back to its deterministic ranking engine—guaranteeing 100% operational uptime.
-* **Cost & Token Logging**: Automatically logs prompt/completion token volumes and tracks estimated expenditure in `api_usage_log`.
-
-### 5. 🎯 ATS Scorer & Google XYZ Bullet Critic
-* **Comprehensive ATS Rating (0–100)**: Evaluates resumes across 4 quantitative pillars: Section Formatting (20%), Metrics & Numbers (25%), Action Verbs (20%), and Job Description Keyword Overlap (35%).
-* **Google XYZ Formula Enforcement**: Analyzes bullet phrasing against `Accomplished [X] as measured by [Y], by doing [Z]`. Flags passive openers (*"assisted with"*, *"worked on"*) and offers one-click AI metric rewrites with highlighted `<b>` technology tags.
-
-### 6. 📊 Recruitment CRM Kanban Lifecycle
-* **6-Stage Pipeline Funnel**: Tracks job applications through *Wishlist* → *Applied* → *Online Assessment (OA)* → *Interview* → *Offer* → *Rejected*.
-* **Resume Version Snapshotting**: Automatically binds the exact tailored resume version and job description to each Kanban card.
-* **Conversion Analytics**: Computes real-time funnel velocity, Interview Rate (%), and Offer Conversion Rate (%).
-
-### 7. ✉️ Executive Cover Letter Studio
-* **Executive Serif Typography**: Renders matching serif executive letters tailored to the target company's mission and engineering culture.
-* **Metric-Driven Highlights**: Synthesizes 3 cohesive narrative paragraphs and 3 high-impact bullet points drawn directly from verified vault accomplishments.
-
-### 8. 📱 Mobile Phone First Architecture
-* **Touch-Momentum Tab Navigation**: Horizontally scrollable navigation tabs with hidden scrollbars and touch momentum.
-* **Segmented Mobile Switchers**: Dedicated `[ ✏️ Tailor & Edit ]` and `[ 👁️ 1-Page Preview ]` pill switchers allow full-width mobile editing followed by instant previewing.
-* **Dynamic Auto-Fit Canvas Scaling**: Automatically calculates viewport-to-A4 aspect ratios (`autoFitMobileZoom`), scaling the 8.27in paper canvas to fit phone screens (360px–430px) without horizontal clipping.
-* **Mobile PDF Print Fallback**: Detects mobile browser constraints and provides pop-up print windows when iframe `.print()` is restricted.
-
----
-
-## 📂 Repository Directory Layout
-
-```
-JstResumeBuilder/
-├── api/
-│   └── index.py               # Vercel serverless ASGI entrypoint
-├── agent/
-│   ├── ats_scorer.py          # 4-pillar ATS compliance rating engine (0-100)
-│   ├── bullet_critic.py       # Google XYZ formula checker & AI refiner
-│   ├── cover_letter_agent.py  # Executive cover letter synthesizer & renderer
-│   ├── db.py                  # SQLite database manager, migrations & versions
-│   ├── embeddings_engine.py   # Zero-dependency BM25 subword retrieval vector engine
-│   ├── gemini_thinker.py      # Gemini strategic role reasoning agent
-│   ├── github_tracker.py      # GitHub public repositories fetcher & parser
-│   ├── jd_parser.py           # Job description parser & gap analysis engine
-│   ├── linkedin_sync.py       # PDF/Text profile parser & extractor
-│   ├── llm_router.py          # Multi-LLM provider router (Gemini, Claude, GPT, Ollama)
-│   ├── profile_manager.py     # Master candidate profile vault coordinator
-│   ├── renderer.py            # Jinja2 HTML & LaTeX 1-page document compiler
-│   ├── tailor_agent.py        # Core tailoring engine with 1/2/3 point tiers
-│   └── tracker.py             # Recruitment Kanban CRM state manager
-├── data/
-│   ├── profile_store.json     # Master career database seed (14+ projects, skills, exp)
-│   └── resume_agent.db        # SQLite database (CRM apps, version diffs, cache)
-├── static/
-│   ├── css/
-│   │   └── app.css            # Dark mode UI & responsive mobile CSS (@media max-width: 860px)
-│   ├── js/
-│   │   └── app.js             # Client state manager, canvas zoom & mobile switchers
-│   └── index.html             # Single-page interface (Hub, Builder, Vault, CRM, Letters)
-├── templates/
-│   ├── cover_letter_template.html # Executive serif cover letter layout
-│   └── resume_template.html       # High-density 1-page A4 resume layout
-├── path_utils.py              # Serverless /tmp dynamic path resolution & data seeding
-├── server.py                  # FastAPI REST application & endpoint definitions
-├── requirements.txt           # Production dependencies for local & Vercel runtime
-├── vercel.json                # Vercel serverless build & route configurations
-├── .vercelignore              # Deployment filter (excludes large binaries & temp files)
-└── .gitignore                 # Git ignore rules (excludes .exe, build, dist)
-```
-
----
-
-## 💻 Prerequisites & Installation
-
-### System Requirements
-* **Python**: 3.10, 3.11, or 3.12
-* **Modern Web Browser**: Chrome, Edge, Safari, or Firefox (Desktop & Mobile)
-
-### 1. Clone the Repository
-```bash
-git clone https://github.com/YOUR_USERNAME/JstMyRB.git
-cd JstMyRB
-```
-
-### 2. Create and Activate Virtual Environment
-```bash
-# Windows
-python -m venv venv
-venv\Scripts\activate
-
-# macOS / Linux
-python3 -m venv venv
-source venv/bin/activate
-```
-
-### 3. Install Dependencies
 ```bash
 pip install -r requirements.txt
 ```
 
-### 4. Run the Application Locally
 ```bash
-python server.py
-```
-Open your browser and navigate to:
-```
-http://127.0.0.1:8000
+python run.py
 ```
 
----
+Your browser opens at `http://127.0.0.1:8000`. On Windows you can double-click `Start_jstMyRB.bat` instead.
 
-## ☁️ Zero-Config Vercel Serverless Deployment
+The app starts with a fictional person so you can try everything. Choose **Start my own vault** when you are ready.
 
-JstMyRB is pre-configured with **Vercel Serverless Functions** (`@vercel/python`). Dynamic path routing automatically moves writable operations (SQLite, settings, output) to `/tmp/resume_agent/` and seeds initial profile data upon execution.
+## What it does
 
-### Option A: Deploy via GitHub (Recommended)
-1. Initialize git and commit:
-   ```bash
-   git init
-   git add .
-   git commit -m "Deploy JstMyRB to Vercel"
-   ```
-2. Push to your GitHub repository:
-   ```bash
-   git remote add origin https://github.com/YOUR_USERNAME/JstMyRB.git
-   git branch -M main
-   git push -u origin main
-   ```
-3. Open [vercel.com](https://vercel.com) and click **Add New Project**.
-4. Import your repository. Vercel automatically detects `vercel.json` and `api/index.py`.
-5. *(Optional)* Add your `GEMINI_API_KEY` under **Environment Variables**.
-6. Click **Deploy**. Your app will be live at `https://your-project.vercel.app` in under 60 seconds!
+**Resume.** Paste a job description and the app picks the most relevant experience, projects and skills with BM25 ranking. Choose one, two or three bullets for each entry, reorder them, and edit the wording. The page is measured with real font metrics, so you know whether it fits. If it does not, *Fit to page* shortens it and tells you what it cut. Download a PDF with selectable text, HTML or LaTeX.
 
-### Option B: Deploy via Vercel CLI
+**Vault.** Your full history: details, experience, projects, skills, coursework, education, certifications, leadership and awards. Import from LinkedIn's data export, public GitHub repositories or a JSON backup. Every change can be undone, and the last 40 versions are kept.
+
+**Applications.** A board from wishlist to offer. Each card keeps the exact resume and letter you sent.
+
+**Letter.** A cover letter drafted from your vault that you edit on the page.
+
+**Score.** A checklist of job keywords, measurable results, action verbs and complete sections. It is advice. No real applicant tracking system publishes its score.
+
+## AI is optional
+
+Add a Gemini, OpenAI or Anthropic key, or a local Ollama address, under **AI settings**. AI can then choose and reword content, improve bullets, read job descriptions and write letters. Your vault content and the job text are sent to that provider when you use these features.
+
+AI wording is compared with your vault. If it contains a figure that is not there, it is thrown away. Read the rest before you send it: the check covers numbers, not every claim.
+
+## Your data
+
+Everything is stored in `data/`, which git ignores: the vault (`resume_agent.db`, with a readable copy in `profile_store.json`) and settings, including API keys (`settings.json`). Set `JSTMYRB_HOME` to keep it somewhere else.
+
+**Publish to portfolio** commits a public copy of the vault to a GitHub repository you choose. It never includes your phone number, applications, letters, settings or entries marked private.
+
+### Putting it on Vercel
+
+`vercel.json` is included, but read this first: **the app has no login**. Anyone with the address can read and change the vault and use your API keys. Storage there is also temporary and is lost when the server restarts. Use it for a demo with the sample person, or turn on Vercel's deployment protection.
+
+## The skill
+
+The skill in `skill/jstmyrb` needs only Python 3.8 and has no dependencies. To use it with Claude Code, copy that folder to `~/.claude/skills/`. To package it, run `python skill/build_zip.py`. [`skill/UPLOAD_GUIDE.md`](skill/UPLOAD_GUIDE.md) covers listing it on a marketplace.
+
+## Tests
+
 ```bash
-# Login to Vercel
-npx vercel
-
-# Deploy to Production
-npx vercel --prod
+pip install -r requirements-dev.txt
 ```
 
----
+```bash
+python -m unittest discover -s tests
+```
 
-## 📊 Evaluation Metrics & Benchmarks
+The browser check clicks through every feature and needs Node with Playwright:
 
-| Metric / Dimension | Target / Benchmark | JstMyRB Measurement | Technical Implementation |
-| :--- | :--- | :--- | :--- |
-| **Page Fit Determinism** | 100% 1-Page Guarantee | **1.000 A4 Pages** | High-density vertical typography calculations + active crease line detector |
-| **BM25 Vault Ranking Latency** | < 20 ms | **3.8 ms** | Subword character n-gram Robertson-Spärck Jones TF-IDF engine |
-| **ATS Compliance Score** | ≥ 85 / 100 | **92 – 98 / 100** | 4-pillar scoring: Formatting, Metrics (75%+), Verbs (60%+), Keywords |
-| **Mobile Canvas Auto-Scale** | Zero clipping on 360px+ | **100% Viewport Fit** | Dynamic CSS transform matrix calculation: `(viewport - 28) / 794` |
-| **Cold-Start Serverless Boot** | < 1.5 seconds | **~420 ms** | Lazy LLM imports + pre-seeded SQLite memory-mapped caching |
-| **API Fallback Reliability** | 100% Uptime | **100% Execution** | Deterministic ranking fallback when offline or missing LLM keys |
+```bash
+node tests/browser/check.js
+```
 
-## 📜 License
+All tests use temporary folders and never touch your vault.
 
-This project is licensed under the **MIT License**. See the [LICENSE](file:///d:/New%20folder/PYTHON/JstResumeBuilder/LICENSE) file for complete details.
+## Layout
 
+```
+run.py, server.py        start the app; the API
+portfolio_routes.py      portfolio publishing and LinkedIn import
+agent/                   vault, tailoring, tracker, letters, AI providers
+static/, templates/      the interface; the letter page
+skill/jstmyrb/           the skill, and the engine the app shares (scripts/jstmyrb_core)
+skill/build_zip.py       checks and packs the skill
+tests/                   unit, API and browser tests
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
