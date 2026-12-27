@@ -7,12 +7,15 @@ from agent.skill_core import layout, matching, planner, text, vault
 from agent.strategist import Strategist
 
 DEFAULT_EXPERIENCES, DEFAULT_PROJECTS, DEFAULT_SKILL_ROWS, DEFAULT_COURSE_ROWS, DEFAULT_EXTRAS = 3, 4, 4, 2, 2
+PICKED = ("education", *planner.EXTRA_SECTIONS, "other")  # sections in which single entries can be chosen
 
 
 def fit_info(page: layout.Page) -> Dict[str, Any]:
     return {
         "fill": round(page.fill, 3),
         "fits": page.fill <= 1,
+        "pages": page.page_count,
+        "max_pages": page.max_pages,
         "font_size": page.font_size,
         "line_height": page.line_height,
         "unsupported": sorted(page.unsupported),
@@ -37,13 +40,21 @@ class TailorAgent:
         coursework_groups: Optional[List[str]] = None,
         bullets: Optional[Dict[str, List[str]]] = None,
         use_ai: bool = False,
+        skill_entries: Optional[Dict[str, List[str]]] = None,
+        entry_ids: Optional[Dict[str, List[str]]] = None,
+        summary: Optional[str] = None,
+        headline: Optional[str] = None,
+        style: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Build resume data. Any list that is None is chosen automatically; ids and groups keep the order given.
 
-        `bullets` holds wording for this resume only, by entry id. It never changes the vault.
+        `bullets` and `skill_entries` hold wording for this resume only, by entry id or group. They never change the vault.
+        `entry_ids` picks single entries of the sections in PICKED. `summary` and `headline` replace the vault's; "" leaves them out.
         """
         profile = self.pm.get_all()
-        tiers = tiers or {}
+        info = profile["personal_info"]
+        tiers, style, entry_ids, skill_entries = tiers or {}, style or {}, entry_ids or {}, skill_entries or {}
+        scale = 2 if str(style.get("pages")) == "2" else 1  # two pages hold about twice as much
         chosen = resolve_category(category) or detect_category(role, job_text) or "general"
         config = CATEGORY_CONFIGS[chosen]
         job_keywords = matching.extract_keywords(f"{role}. {job_text}") if role or job_text else []
@@ -72,12 +83,12 @@ class TailorAgent:
         if experience_ids is not None:
             experiences = by_id(profile["experiences"], experience_ids)
         else:
-            experiences = by_id(profile["experiences"], plan.get("experiences", [])) or best("experiences", config["preferred_experiences"], DEFAULT_EXPERIENCES)
+            experiences = by_id(profile["experiences"], plan.get("experiences", [])) or best("experiences", config["preferred_experiences"], DEFAULT_EXPERIENCES * scale)
             experiences.sort(key=profile["experiences"].index)  # keep the vault's date order
         if project_ids is not None:
             projects = by_id(profile["projects"], project_ids)
         else:
-            projects = by_id(profile["projects"], plan.get("projects", [])) or best("projects", config["preferred_projects"], DEFAULT_PROJECTS)
+            projects = by_id(profile["projects"], plan.get("projects", [])) or best("projects", config["preferred_projects"], DEFAULT_PROJECTS * scale)
 
         def groups(kind: str, wanted: Optional[List[str]], planned: List[str], usual: List[str], limit: int) -> List[Dict[str, Any]]:
             available = {k: [text.plain(v) for v in values if text.plain(v)] for k, values in profile[kind].items()}
@@ -88,9 +99,10 @@ class TailorAgent:
                     ranked = matching.rank(query, [{"key": k} for k in available], keywords, lambda e: f"{planner.label(e['key'])} {' , '.join(available[e['key']])}")
                     order = [e["item"]["key"] for e in ranked]
                     wanted = sorted(order, key=lambda k: k not in usual)[:limit]
+            own = {k: [text.plain(v) for v in values if text.plain(v)] for k, values in skill_entries.items()} if kind == "skills" else {}
             return [
-                {"key": k, "category": planner.label(k),
-                 "entries": ", ".join(sorted(available[k], key=lambda v: not any(text.contains_term(kw, v) for kw in job_keywords)))}
+                {"key": k, "category": planner.label(k), "custom": k in own,
+                 "entries": ", ".join(own.get(k) or sorted(available[k], key=lambda v: not any(text.contains_term(kw, v) for kw in job_keywords)))}
                 for k in dict.fromkeys(wanted) if k in available
             ]
 
@@ -107,31 +119,44 @@ class TailorAgent:
             return {"id": item["id"], **{f: item.get(f, "") for f in fields}, "selected_tier": tier,
                     "available": available, "custom": custom or None, "bullets": shown}
 
-        def extras(section: str) -> List[Dict[str, Any]]:
-            return [entry["item"] for entry in matching.rank(query, profile[section], keywords)[:DEFAULT_EXTRAS]]
+        def picked(section: str) -> List[Dict[str, Any]]:
+            if entry_ids.get(section) is not None:
+                return by_id(profile[section], entry_ids[section])
+            if section in ("education", "other"):
+                return list(profile[section])
+            return [entry["item"] for entry in matching.rank(query, profile[section], keywords)[:DEFAULT_EXTRAS * scale]]
 
         return {
             "category": chosen,
             "company": company,
             "role": role,
-            "reasoning": plan.get("reasoning", ""),
+            "reasoning": plan.get("reasoning") or self._why([*experiences, *projects], query, job_keywords),
             "used_ai": bool(plan),
             "notes": notes,
             "keywords": job_keywords,
             "target_title": ", ".join(filter(None, [role, company])),
-            "personal_info": profile["personal_info"],
-            "education": profile["education"],
-            "coursework": groups("coursework", coursework_groups, plan.get("coursework", []), config["coursework_keys"], DEFAULT_COURSE_ROWS),
-            "skills": groups("skills", skill_groups, plan.get("skills", []), config["skill_categories"], DEFAULT_SKILL_ROWS),
+            "personal_info": info,
+            "headline": info.get("headline", "") if headline is None else text.plain(headline),
+            "summary": info.get("summary", "") if summary is None else summary.strip(),
+            "style": style,
+            "coursework": groups("coursework", coursework_groups, plan.get("coursework", []), config["coursework_keys"], DEFAULT_COURSE_ROWS * scale),
+            "skills": groups("skills", skill_groups, plan.get("skills", []), config["skill_categories"], DEFAULT_SKILL_ROWS * scale),
             "experiences": [shape(e, ["role", "company", "duration", "location"], i) for i, e in enumerate(experiences)],
             "projects": [shape(p, ["title", "context"], i) for i, p in enumerate(projects)],
-            "patents_certifications": extras("patents_certifications"),
-            "pors_achievements": extras("pors_achievements"),
-            "awards_medals": extras("awards_medals"),
+            **{section: picked(section) for section in PICKED},
         }
 
+    @staticmethod
+    def _why(items: List[Dict[str, Any]], query: str, job_keywords: List[str]) -> str:
+        """Which job words the chosen entries share, for a selection made without AI."""
+        matched = [(text.plain(r["item"].get("title") or r["item"].get("role")), r["matched"]) for r in matching.rank(query, items, job_keywords) if r["matched"]] if job_keywords else []
+        if not matched:
+            return ""
+        shown = "; ".join(f"{name} ({', '.join(words[:4])})" for name, words in matched[:4])
+        return f"Ranked by the words your vault shares with this job. Strongest matches: {shown}."
+
     def auto_fit(self, resume: Dict[str, Any], paper: str = "a4") -> Dict[str, Any]:
-        """Make the resume fit one page. Returns {"resume", "changes"}."""
+        """Make the resume fit its page or pages. Returns {"resume", "changes"}."""
         index = {item["id"]: item for section in ("experiences", "projects") for item in self.pm.get_all()[section]}
         for section in ("experiences", "projects"):
             for item in resume.get(section) or []:

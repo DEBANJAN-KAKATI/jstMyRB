@@ -2,11 +2,12 @@
 import html
 from typing import Any, Dict, List
 
+from .document import outline, style_of
 from .layout import PAPER, safe_url
-from .text import grade_label, plain, safe_inline
+from .text import plain, safe_inline
 
 STYLE = """
-:root { color-scheme: light; --size: %(size)spt; --leading: %(leading)s; --w: %(width)spt; --h: %(height)spt; }
+:root { color-scheme: light; --font: %(font)s; --accent: %(accent)s; --link: %(link)s; --size: %(size)spt; --leading: %(leading)s; --w: %(width)spt; --h: %(height)spt; }
 @page { size: %(paper)s; margin: 0; }
 * { box-sizing: border-box; }
 body { margin: 0; background: #e9ebef; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1c2430; }
@@ -24,12 +25,19 @@ body { margin: 0; background: #e9ebef; font: 14px/1.4 system-ui, -apple-system, 
 .bar button:focus-visible { outline: 3px solid #8db4f7; outline-offset: 2px; }
 .scroll { overflow-x: auto; padding: 24px 12px 48px; }
 .page { width: var(--w); min-height: var(--h); margin: 0 auto; padding: 28pt 36pt; background: #fff; color: #000; box-shadow: 0 2px 14px rgba(20, 30, 50, .16);
-  font: var(--size)/var(--leading) "Times New Roman", Times, "Liberation Serif", serif; }
+  font: var(--size)/var(--leading) var(--font); }
 .page[contenteditable=true] { outline: 2px solid #1f5fd0; outline-offset: 4px; }
-.page h1 { font-size: 19pt; line-height: 1.1; text-align: center; margin: 0; }
-.page .contact { text-align: center; margin: 2pt 0 0; }
-.page a { color: #05459e; }
-.page h2 { font-size: calc(var(--size) + .6pt); line-height: 1.12; text-transform: uppercase; margin: 5pt 0 1.5pt; padding-bottom: 1pt; border-bottom: .8pt solid #000; }
+.page h1 { font-size: 19pt; line-height: 1.1; margin: 0; color: var(--accent); }
+.page .headline { font-size: calc(var(--size) + .8pt); }
+.page .contact { margin: 2pt 0 0; }
+.page a { color: var(--link); }
+.page h2 { font-size: calc(var(--size) + .6pt); line-height: 1.12; text-transform: uppercase; color: var(--accent); margin: 5pt 0 1.5pt; padding-bottom: 1pt; border-bottom: .8pt solid var(--accent); break-after: avoid; }
+.page .row, .page li { break-inside: avoid; }
+.page.center header, .page.centered h2 { text-align: center; }
+.page.left h1 { font-size: 21pt; }
+.page.plain h2 { border-bottom: 0; }
+.page.band header { background: var(--accent); color: #fff; margin: -28pt -36pt 0; padding: 28pt 36pt 12pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page.band header h1, .page.band header a { color: #fff; }
 .page p { margin: 0; text-align: justify; }
 .page .row { display: flex; justify-content: space-between; gap: 12pt; }
 .page .row span:last-child { white-space: nowrap; }
@@ -39,17 +47,22 @@ body { margin: 0; background: #e9ebef; font: 14px/1.4 system-ui, -apple-system, 
 @media print { body { background: #fff; } .bar { display: none; } .scroll { padding: 0; overflow: visible; } .page { margin: 0; box-shadow: none; outline: 0 !important; } }
 """
 
+# A second page needs its own margins when printed.
+TWO_PAGES = "@page { margin: 28pt 0; } @page :first { margin-top: 0; } @media print { .page { min-height: 0; padding-bottom: 0; } }\n"
+FAMILIES = {"serif": '"Times New Roman", Times, "Liberation Serif", serif', "sans": 'Helvetica, Arial, "Liberation Sans", sans-serif'}
+
 SCRIPT = """
-const page = document.querySelector('.page'), fit = document.querySelector('.fit'), edit = document.getElementById('edit');
+const page = document.querySelector('.page'), pages = Number(page.dataset.pages), fit = document.querySelector('.fit'), edit = document.getElementById('edit');
 function share_used() {
   page.style.minHeight = '0';
-  const share = page.offsetHeight / (parseFloat(getComputedStyle(page).getPropertyValue('--h')) * 96 / 72);
+  const share = page.offsetHeight / (parseFloat(getComputedStyle(page).getPropertyValue('--h')) * 96 / 72) / pages;
   page.style.minHeight = '';
   return share;
 }
 function check() {
   const share = share_used();
-  fit.textContent = share <= 1 ? 'Fits one page (' + Math.round(share * 100) + '% full)' : 'Runs ' + Math.round((share - 1) * 100) + '% past one page';
+  const room = pages > 1 ? 'two pages' : 'one page';
+  fit.textContent = share <= 1 ? 'Fits ' + room + ' (' + Math.round(share * 100) + '% full)' : 'Runs ' + Math.round((share * pages - pages) * 100) + '% of a page past ' + room;
   fit.classList.toggle('over', share > 1);
 }
 edit.addEventListener('click', () => {
@@ -79,46 +92,37 @@ def _row(left: Any, right: Any, kind: str = "") -> str:
 
 
 def body(resume: Dict[str, Any]) -> str:
-    info = resume.get("personal_info") or {}
-    email = plain(info.get("email"))
-    contact = [f'<a href="{html.escape(safe_url("mailto:" + email))}">{html.escape(email)}</a>'] if email else []
-    contact += [html.escape(plain(info[k])) for k in ("phone", "location") if plain(info.get(k))]
-    contact += [f'<a href="{html.escape(safe_url(info.get(k)))}">{name}</a>' for k, name in (("linkedin", "LinkedIn"), ("github", "GitHub"), ("website", "Portfolio")) if safe_url(info.get(k))]
-    out = [f"<h1>{html.escape(plain(info.get('name')))}</h1>", f'<div class="contact">{" &nbsp;|&nbsp; ".join(contact)}</div>']
-    if plain(resume.get("summary")):
-        out.append(f"<h2>Summary</h2><p>{safe_inline(resume['summary'])}</p>")
-    if resume.get("education"):
-        out.append("<h2>Education</h2>")
-        for item in resume["education"]:
-            detail = " | ".join(filter(None, [plain(item.get("degree")), grade_label(item.get("gpa"))]))
-            out.append(_row(item.get("institution"), item.get("duration")) + _row(detail, item.get("location"), "sub"))
-    for key, title in (("coursework", "Relevant Coursework"), ("skills", "Skills")):
-        rows = [f"<li><b>{html.escape(plain(e.get('category')))}:</b> {safe_inline(e['entries'])}</li>" for e in resume.get(key) or [] if plain(e.get("entries"))]
-        if rows:
-            out.append(f"<h2>{title}</h2><ul>{''.join(rows)}</ul>")
-    if resume.get("experiences"):
-        out.append("<h2>Experience</h2>")
-        for item in resume["experiences"]:
-            out.append(_row(item.get("role"), item.get("duration")) + _row(item.get("company"), item.get("location"), "sub") + _bullets(item.get("bullets")))
-    if resume.get("projects"):
-        out.append("<h2>Projects</h2>")
-        for item in resume["projects"]:
-            context = f" &mdash; {html.escape(plain(item['context']))}" if plain(item.get("context")) else ""
-            out.append(f"<div><b>{html.escape(plain(item.get('title')))}</b>{context}</div>{_bullets(item.get('bullets'))}")
-    for key, title in (("patents_certifications", "Patents &amp; Certifications"), ("pors_achievements", "Leadership &amp; Achievements"), ("awards_medals", "Awards")):
+    content = outline(resume)
+    contact = [f'<a href="{html.escape(safe_url(link))}">{html.escape(label)}</a>' if link else html.escape(label) for label, link in content["contact"] if link == "" or safe_url(link)]
+    headline = f'<div class="headline">{html.escape(content["headline"])}</div>' if content["headline"] else ""
+    out = [f'<header><h1>{html.escape(content["name"])}</h1>{headline}<div class="contact">{" &nbsp;|&nbsp; ".join(contact)}</div></header>']
+    for section in content["sections"]:
+        out.append(f'<h2>{html.escape(section["title"])}</h2>')
         rows = []
-        for item in resume.get(key) or []:
-            name = ", ".join(filter(None, [plain(item.get("type")) if key == "patents_certifications" else "", plain(item.get("title"))]))
-            rows.append(f"<li><b>{html.escape(name)}{':' if plain(item.get('details')) else ''}</b> {safe_inline(item.get('details'))}</li>")
+        for block in section["blocks"]:
+            if block["kind"] == "text":
+                out.append(f'<p>{safe_inline(block["text"])}</p>')
+            elif block["kind"] == "item":
+                rows.append(f'<li><b>{html.escape(block["label"])}{":" if plain(block["text"]) and block["label"] else ""}</b> {safe_inline(block["text"])}</li>')
+            elif block["context"]:
+                out.append(f'<div><b>{html.escape(block["title"])}</b> &mdash; {html.escape(block["context"])}</div>{_bullets(block["bullets"])}')
+            else:
+                out.append(_row(block["title"], block["date"]) + _row(block["subtitle"], block["place"], "sub") + _bullets(block["bullets"]))
         if rows:
-            out.append(f"<h2>{title}</h2><ul>{''.join(rows)}</ul>")
+            out.append(f"<ul>{''.join(rows)}</ul>")
     return "\n".join(out)
 
 
 def render(resume: Dict[str, Any], font_size: float, line_height: float, paper: str = "a4", toolbar: bool = True) -> str:
     """A complete HTML page. Without the toolbar it is only the sheet, for showing inside another page."""
     width, height = PAPER[paper]
-    style = STYLE % {"size": f"{font_size:g}", "leading": f"{line_height:g}", "width": width, "height": height, "paper": "A4" if paper == "a4" else "letter"}
+    look = style_of(resume)
+    size = font_size * (0.92 if look["font"] == "sans" else 1)
+    style = STYLE % {"font": FAMILIES[look["font"]], "accent": look["accent"], "link": "#05459e" if look["accent"] == "#000000" else look["accent"], "size": f"{size:.4g}", "leading": f"{line_height:g}", "width": width, "height": height, "paper": "A4" if paper == "a4" else "letter"}
+    if look["pages"] > 1:
+        style += TWO_PAGES
+    page_count = look["pages"]
+    classes = " ".join(["page", look["align"], look["heading"], *(["band"] if look["band"] else [])])
     name = html.escape(plain((resume.get("personal_info") or {}).get("name")) or "Resume")
     target = html.escape(plain(resume.get("target_title")))
     heading = f"{name}, {target}" if target else name
@@ -134,5 +138,5 @@ def render(resume: Dict[str, Any], font_size: float, line_height: float, paper: 
     return (
         f'<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n'
         f"<title>{name} - Resume</title>\n<style>{style}</style>\n</head>\n<body>\n{bar}"
-        f'<div class="scroll"><main class="page">\n{body(resume)}\n</main></div>\n{script}</body>\n</html>\n'
+        f'<div class="scroll"><main class="{classes}" data-pages="{page_count}">\n{body(resume)}\n</main></div>\n{script}</body>\n</html>\n'
     )

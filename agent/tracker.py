@@ -3,7 +3,7 @@ import json
 from typing import Any, Dict, List, Optional
 
 from agent.db import db
-from agent.skill_core import ats, matching, text
+from agent.skill_core import ats, layout, matching, text
 
 STAGES = ["Wishlist", "Applied", "Online Assessment", "Interview", "Offer", "Rejected"]
 _PROGRESS = {stage: position for position, stage in enumerate(STAGES[:-1])}
@@ -19,11 +19,18 @@ class ApplicationTracker:
     def _card(app: Dict[str, Any]) -> Dict[str, Any]:
         """What the board needs, without the large saved documents."""
         return {
-            **{k: app.get(k) or "" for k in ("id", "company", "role", "stage", "notes", "next_action_date", "jd_snapshot", "created_at", "updated_at")},
+            **{k: app.get(k) or "" for k in ("id", "company", "role", "stage", "notes", "next_action_date", "job_url", "jd_snapshot", "created_at", "updated_at")},
             "ats_score": round(app["ats_score"]) if app.get("ats_score") else None,
             "has_resume": bool(app.get("resume_json")),
             "has_cover_letter": bool(app.get("cover_letter_text")),
         }
+
+    @staticmethod
+    def _link(value: str) -> str:
+        """The posting's address, or an error if it is not a web address."""
+        if text.plain(value) and not layout.safe_url(value):
+            raise ValueError("The link to the job must be a web address.")
+        return layout.safe_url(value)
 
     def get_board(self) -> Dict[str, List[Dict[str, Any]]]:
         board: Dict[str, List[Dict[str, Any]]] = {stage: [] for stage in STAGES}
@@ -32,7 +39,7 @@ class ApplicationTracker:
         return board
 
     def save(self, company: str, role: str, stage: str = "", job_text: str = "", resume: Optional[Dict[str, Any]] = None,
-             cover_letter: str = "", notes: str = "", next_action_date: str = "") -> Dict[str, Any]:
+             cover_letter: str = "", notes: str = "", next_action_date: str = "", job_url: str = "") -> Dict[str, Any]:
         """Add an application, or add to the existing card for the same company and role.
 
         Only what is given changes, and an existing card stays in its stage unless one is named.
@@ -43,7 +50,7 @@ class ApplicationTracker:
         if stage and stage not in STAGES:
             raise ValueError(f'Unknown stage "{stage}".')
         existing = db.find_application(company, role)
-        fields: Dict[str, Any] = {"jd_snapshot": job_text, "cover_letter_text": cover_letter, "notes": notes, "next_action_date": next_action_date}
+        fields: Dict[str, Any] = {"jd_snapshot": job_text, "cover_letter_text": cover_letter, "notes": notes, "next_action_date": next_action_date, "job_url": self._link(job_url)}
         fields = {k: v for k, v in fields.items() if v}
         if stage or not existing:
             fields["stage"] = stage or "Applied"
@@ -70,6 +77,8 @@ class ApplicationTracker:
         for field in ("company", "role"):
             if field in changes and not text.plain(changes[field]):
                 raise ValueError(f"The {field} cannot be empty.")
+        if "job_url" in changes:
+            changes = {**changes, "job_url": self._link(changes["job_url"])}
         db.save_application(changes, app_id)
         return True
 
@@ -82,11 +91,16 @@ class ApplicationTracker:
 
     def get_metrics(self) -> Dict[str, Any]:
         """Counts of applications sent and how many reached an interview or an offer, whatever happened later."""
-        reached = [_PROGRESS.get(a.get("furthest_stage") or a["stage"], 1) for a in db.get_applications() if a["stage"] != "Wishlist"]
+        applications = db.get_applications()
+        reached = [_PROGRESS.get(a.get("furthest_stage") or a["stage"], 1) for a in applications if a["stage"] != "Wishlist"]
         interviews = sum(p >= _PROGRESS["Interview"] for p in reached)
         offers = sum(p >= _PROGRESS["Offer"] for p in reached)
         sent = len(reached)
-        return {"sent": sent, "interviews": interviews, "offers": offers, "interview_rate": round(100 * interviews / sent) if sent else None}
+        return {
+            "total": len(applications), "sent": sent, "interviews": interviews, "offers": offers,
+            "interview_rate": round(100 * interviews / sent) if sent else None,
+            "offer_rate": round(100 * offers / sent) if sent else None,
+        }
 
 
 tracker = ApplicationTracker()

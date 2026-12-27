@@ -6,7 +6,7 @@ import uuid
 from typing import Any, Dict, List, Optional
 
 from agent.db import db
-from agent.skill_core import planner, text, vault
+from agent.skill_core import exports, planner, text, vault
 from path_utils import get_bundle_dir, get_writable_dir
 
 STORE_PATH = os.path.join(get_writable_dir("data"), "profile_store.json")
@@ -20,9 +20,11 @@ SECTIONS: Dict[str, Dict[str, Any]] = {
     "patents_certifications": {"fields": ("type", "title", "details", "url", "date"), "required": ("title",), "prefix": "cert"},
     "pors_achievements": {"fields": ("title", "details", "url", "date"), "required": ("title",), "prefix": "ach"},
     "awards_medals": {"fields": ("title", "details", "url", "date"), "required": ("title",), "prefix": "award"},
+    # The person's own sections. "section" is the heading, such as Languages or Publications.
+    "other": {"fields": ("section", "title", "details", "url", "date"), "required": ("section", "title"), "prefix": "item"},
 }
 GROUPS = ("skills", "coursework")
-INFO_FIELDS = ("name", "email", "phone", "linkedin", "github", "website", "location")
+INFO_FIELDS = ("name", "email", "phone", "linkedin", "github", "website", "location", "headline", "summary")
 
 
 def new_id(prefix: str) -> str:
@@ -83,8 +85,10 @@ class ProfileManager:
 
     # -- whole vault --------------------------------------------------------
     def import_profile(self, new_data: Any, reason: str = "Imported a vault") -> None:
-        """Replace the vault. Raises VaultError, changing nothing, if the data is not a vault."""
-        data = self._normalise(new_data)
+        """Replace the vault with a vault or a JSON Resume file. Raises VaultError, changing nothing, if it is neither."""
+        if isinstance(new_data, dict) and isinstance(new_data.get("vault"), dict):  # a full backup
+            new_data = new_data["vault"]
+        data = self._normalise(exports.from_json_resume(new_data) if exports.is_json_resume(new_data) else new_data)
         if not any(data[key] for key in ("personal_info", "skills", *SECTIONS)):
             raise vault.VaultError("This file has no resume sections, so nothing was imported.")
         with self._lock:
@@ -186,6 +190,26 @@ class ProfileManager:
             self.data[section].insert(0, item)
             self.save(f"Added to {section.replace('_', ' ')}")
         return item
+
+    def add_many(self, items: List[Dict[str, Any]], reason: str) -> None:
+        """Add reviewed import entries in one step, so one undo takes them all back."""
+        with self._lock:
+            position: Dict[str, int] = {}
+            for entry in items:
+                section, values = entry["section"], entry["incoming"]
+                if section == "personal_info":
+                    self.data[section][values["field"]] = text.plain(values["value"])
+                elif section in GROUPS:
+                    key = self._group_key(section, values["group"]) or values["group"]
+                    self.data[section][key] = _entries([*self.data[section].get(key, []), *values["entries"]])
+                else:
+                    item = {"id": new_id(SECTIONS[section]["prefix"]), **self._clean(section, values)}
+                    if SECTIONS[section].get("bullets"):
+                        item.update(selected_tier="2", tags=[])
+                    self.data[section].insert(position.get(section, 0), item)  # keep the order of the document
+                    position[section] = position.get(section, 0) + 1
+            self._not_sample()
+            self.save(reason)
 
     def update_item(self, section: str, item_id: str, values: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         with self._lock:

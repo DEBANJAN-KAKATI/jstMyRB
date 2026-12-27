@@ -1,7 +1,7 @@
-"""One-page resume layout and PDF output.
+"""Resume layout and PDF output, for one page or two.
 
-Text is measured with the standard Times metrics, so the page height is known
-exactly before anything is written. The PDF has real, selectable text.
+Text is measured with the metrics of the standard PDF fonts, so the height is
+known exactly before anything is written. The PDF has real, selectable text.
 """
 import json
 import os
@@ -9,17 +9,23 @@ import re
 import unicodedata
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-from .text import grade_label, plain, runs
+from .document import outline, rgb, style_of
+from .text import plain, runs
 
 PAPER = {"a4": (595.28, 841.89), "letter": (612.0, 792.0)}
 MIN_FONT, MAX_FONT = 9.0, 10.8
 MARGIN_X, MARGIN_Y = 36.0, 28.0
 LINK_COLOR = (0.02, 0.27, 0.68)
 
-with open(os.path.join(os.path.dirname(__file__), "..", "..", "assets", "times_widths.json"), encoding="utf-8") as _handle:
-    _WIDTHS = {name: row for name, row in json.load(_handle).items() if isinstance(row, list)}
+with open(os.path.join(os.path.dirname(__file__), "..", "..", "assets", "font_widths.json"), encoding="utf-8") as _handle:
+    _WIDTHS = json.load(_handle)
 
-FONT_OBJECTS = {"regular": ("F1", "Times-Roman"), "bold": ("F2", "Times-Bold"), "italic": ("F3", "Times-Italic"), "bolditalic": ("F4", "Times-BoldItalic")}
+FONT_NAMES = {
+    "serif": {"regular": "Times-Roman", "bold": "Times-Bold", "italic": "Times-Italic"},
+    "sans": {"regular": "Helvetica", "bold": "Helvetica-Bold", "italic": "Helvetica-Oblique"},
+}
+FONT_ALIAS = {"regular": "F1", "bold": "F2", "italic": "F3"}
+WHITE = (1.0, 1.0, 1.0)
 
 # Characters outside the PDF standard encoding, written in a form it can show.
 _REPLACE = {
@@ -48,8 +54,8 @@ def encode(text: str, unsupported: Optional[Set[str]] = None) -> bytes:
     return bytes(b for b in out if b >= 32)
 
 
-def text_width(data: bytes, font: str, size: float) -> float:
-    row = _WIDTHS[font]
+def text_width(data: bytes, font: str, size: float, family: str = "serif") -> float:
+    row = _WIDTHS[family][font]
     return sum(row[b - 32] for b in data) * size / 1000
 
 
@@ -64,22 +70,35 @@ def safe_url(value: Any) -> str:
 
 
 class Page:
-    """Places text on a single page and keeps track of the height used."""
+    """Places a resume on its page (or two) and keeps track of the height used."""
 
     def __init__(self, resume: Dict[str, Any], font_size: float, line_height: float, paper: str = "a4", spread: float = 0.0):
         self.width, self.height = PAPER[paper]
+        self.style = style_of(resume)
+        self.family, self.accent, self.max_pages = self.style["font"], rgb(self.style["accent"]), self.style["pages"]
         self.font_size, self.line_height = font_size, line_height
-        self.size, self.leading, self.spread = font_size, font_size * line_height, spread
+        # Helvetica looks larger than Times at the same size, so it is set a little smaller.
+        self.size = font_size * (0.92 if self.family == "sans" else 1)
+        self.leading, self.spread = font_size * line_height, spread
         self.left, self.right = MARGIN_X, self.width - MARGIN_X
         self.y = MARGIN_Y
-        self.ops: List[str] = []
-        self.links: List[Tuple[float, float, float, float, str]] = []
+        self.sheets: List[List[str]] = [[]]
+        self.links: List[Tuple[int, float, float, float, float, str]] = []
         self.unsupported: Set[str] = set()
         self.sections = 0
-        self._build(resume)
-        self.used = self.y + MARGIN_Y
+        self._build(outline(resume))
+        self.used = (len(self.sheets) - 1) * self.height + self.y + MARGIN_Y
 
     # -- drawing ---------------------------------------------------------
+    def _measure(self, data: bytes, font: str, size: float) -> float:
+        return text_width(data, font, size, self.family)
+
+    def _room(self, need: float) -> None:
+        """Start the next page if `need` points do not fit on this one. A one-page resume just runs over."""
+        if self.max_pages > 1 and self.y + need > self.height - MARGIN_Y and self.y > MARGIN_Y:
+            self.sheets.append([])
+            self.y = MARGIN_Y
+
     def _show(self, x: float, baseline: float, pieces: List[Tuple[bytes, str]], size: float, word_space: float = 0.0, color=None) -> None:
         parts = ["BT"]
         if color:
@@ -89,13 +108,13 @@ class Page:
         parts.append(f"1 0 0 1 {x:.2f} {self.height - baseline:.2f} Tm")
         for data, font in pieces:
             escaped = data.replace(b"\\", b"\\\\").replace(b"(", b"\\(").replace(b")", b"\\)").decode("latin-1")
-            parts.append(f"/{FONT_OBJECTS[font][0]} {size:.2f} Tf ({escaped}) Tj")
+            parts.append(f"/{FONT_ALIAS[font]} {size:.2f} Tf ({escaped}) Tj")
         if word_space:
             parts.append("0 Tw")
         if color:
             parts.append("0 0 0 rg")
         parts.append("ET")
-        self.ops.append(" ".join(parts))
+        self.sheets[-1].append(" ".join(parts))
 
     def _wrap(self, value: List[Tuple[str, str]], width: float, size: float) -> List[List[List[Tuple[bytes, str]]]]:
         """Break styled text into lines; a line is a list of words, a word a list of (bytes, font)."""
@@ -108,9 +127,9 @@ class Page:
                 if chunk:
                     words[-1].append((chunk, font))
         lines: List[List[List[Tuple[bytes, str]]]] = [[]]
-        used, space = 0.0, text_width(b" ", "regular", size)
+        used, space = 0.0, self._measure(b" ", "regular", size)
         for word in filter(None, words):
-            length = sum(text_width(d, f, size) for d, f in word)
+            length = sum(self._measure(d, f, size) for d, f in word)
             if length > width:  # an unbreakable token wider than the line, such as a long URL
                 word, length = self._split_long(word, width, size, lines)
                 used = 0.0 if not lines[-1] else used
@@ -128,7 +147,7 @@ class Page:
         used = 0.0
         for data, font in word:
             for code in data:
-                step = text_width(bytes([code]), font, size)
+                step = self._measure(bytes([code]), font, size)
                 if used + step > width:
                     lines[-1].append(current)
                     lines.append([])
@@ -142,8 +161,10 @@ class Page:
 
     def _paragraph(self, value: List[Tuple[str, str]], x: float, width: float, justify: bool = True, bullet: bool = False) -> None:
         lines = self._wrap(value, width, self.size)
-        space = text_width(b" ", "regular", self.size)
+        space = self._measure(b" ", "regular", self.size)
         for index, line in enumerate(lines):
+            # Keep two or three lines together, and never leave one line of a longer paragraph alone.
+            self._room(self.leading * (min(len(lines), 3) if index == 0 else 2 if index == len(lines) - 2 else 1))
             self.y += self.leading
             baseline = self.y - (self.leading - self.size) / 2 - self.size * 0.22
             if bullet and index == 0:
@@ -160,7 +181,7 @@ class Page:
                         pieces[-1] = (pieces[-1][0] + b" ", "regular")
                     else:
                         pieces.append((b" ", "regular"))
-            natural = sum(text_width(d, f, self.size) for d, f in pieces)
+            natural = sum(self._measure(d, f, self.size) for d, f in pieces)
             gaps = len(line) - 1
             stretch = (width - natural) / gaps if justify and index < len(lines) - 1 and gaps else 0
             self._show(x, baseline, pieces, self.size, stretch if stretch < space * 2 else 0)
@@ -168,7 +189,8 @@ class Page:
     def _row(self, left: List[Tuple[str, str]], right: str, right_font: str) -> None:
         """Left text with a right-aligned label (dates, place) on its first line."""
         data = encode(plain(right), self.unsupported)
-        width = text_width(data, right_font, self.size)
+        width = self._measure(data, right_font, self.size)
+        self._room(self.leading * 2)
         top = self.y
         self._paragraph(left, self.left, self.right - self.left - (width + 12 if data else 0), justify=False)
         if data:
@@ -177,12 +199,19 @@ class Page:
             self.y = max(self.y, top + self.leading)
 
     def _heading(self, title: str) -> None:
+        kind = self.style["heading"]
         size = self.size + 0.6
+        self._room(4.2 + self.spread + size * 1.12 + self.leading * 3)  # never leave a title alone at the foot of a page
         self.y += 4.2 + self.spread + size * 1.12
         self.sections += 1
-        self._show(self.left, self.y - size * 0.18, [(encode(title.upper()), "bold")], size)
+        data = encode(title.upper(), self.unsupported)
+        x = (self.width - self._measure(data, "bold", size)) / 2 if kind == "centered" else self.left
+        color = self.accent if any(self.accent) else None
+        self._show(x, self.y - size * 0.18, [(data, "bold")], size, color=color)
         self.y += 1.4
-        self.ops.append(f"0.8 w {self.left:.2f} {self.height - self.y:.2f} m {self.right:.2f} {self.height - self.y:.2f} l S")
+        if kind != "plain":
+            line = f"0.8 w {self.left:.2f} {self.height - self.y:.2f} m {self.right:.2f} {self.height - self.y:.2f} l S"
+            self.sheets[-1].append("%.3f %.3f %.3f RG %s 0 0 0 RG" % (*color, line) if color else line)
         self.y += 0.8
 
     def _bullets(self, bullets: List[str]) -> None:
@@ -198,116 +227,110 @@ class Page:
             self.y += 0.5
 
     # -- content ---------------------------------------------------------
-    def _header(self, info: Dict[str, Any]) -> None:
-        name = encode(plain(info.get("name")), self.unsupported)
-        size = 19.0
-        while size > 12 and text_width(name, "bold", size) > self.right - self.left:
+    def _header(self, content: Dict[str, Any]) -> None:
+        centered, band = self.style["align"] == "center", self.style["band"]
+        ink = WHITE if band else None
+        available = self.right - self.left
+
+        def start(width: float) -> float:
+            return (self.width - width) / 2 if centered else self.left
+
+        name = encode(content["name"], self.unsupported)
+        size = 19.0 if centered else 21.0
+        while size > 12 and self._measure(name, "bold", size) > available:
             size -= 0.5
         self.y += size
-        self._show((self.width - text_width(name, "bold", size)) / 2, self.y - 1, [(name, "bold")], size)
+        self._show(start(self._measure(name, "bold", size)), self.y - 1, [(name, "bold")], size, color=ink or (self.accent if any(self.accent) else None))
+        headline = encode(content["headline"], self.unsupported)
+        if headline:
+            small = self.size + 0.8
+            while self._measure(headline, "regular", small) > available and small > 7.5:
+                small -= 0.25
+            self.y += small * 1.3
+            self._show(start(self._measure(headline, "regular", small)), self.y - 1.5, [(headline, "regular")], small, color=ink)
 
-        email = plain(info.get("email"))
-        items = [(email, safe_url(f"mailto:{email}") if email else ""), (plain(info.get("phone")), ""), (plain(info.get("location")), "")]
-        for key, label in (("linkedin", "LinkedIn"), ("github", "GitHub"), ("website", "Portfolio")):
-            url = safe_url(info.get(key))
-            if url:
-                items.append((label, url))
-        shown = [(encode(label, self.unsupported), url) for label, url in items if label]
-        if not shown:
-            return
-        gap, small = "   |   ".encode(), self.size
-        def total():
-            return sum(text_width(d, "regular", small) for d, _ in shown) + text_width(gap, "regular", small) * (len(shown) - 1)
-        while total() > self.right - self.left and small > 7.5:
-            small -= 0.25
-        self.y += small * 1.3
-        x, baseline = (self.width - total()) / 2, self.y - 1.5
-        for index, (data, url) in enumerate(shown):
-            if index:
-                self._show(x, baseline, [(gap, "regular")], small)
-                x += text_width(gap, "regular", small)
-            width = text_width(data, "regular", small)
-            self._show(x, baseline, [(data, "regular")], small, color=LINK_COLOR if url else None)
-            if url:
-                self.links.append((x, baseline + 2, x + width, baseline - small * 0.8, url))
-            x += width
+        shown = [(encode(label, self.unsupported), safe_url(link)) for label, link in content["contact"] if link == "" or safe_url(link)]
+        if shown:
+            gap, small = b"   |   ", self.size
 
-    def _build(self, resume: Dict[str, Any]) -> None:
-        self._header(resume.get("personal_info") or {})
-        if plain(resume.get("summary")):
-            self._heading("Summary")
-            self._paragraph([(t, "bold" if b else "regular") for t, b in runs(resume["summary"])], self.left, self.right - self.left)
-        if resume.get("education"):
-            self._heading("Education")
-            for item in resume["education"]:
-                self._row([(plain(item.get("institution")), "bold")], item.get("duration", ""), "bold")
-                detail = " | ".join(filter(None, [plain(item.get("degree")), grade_label(item.get("gpa"))]))
-                if detail or plain(item.get("location")):
-                    self._row([(detail, "italic")], item.get("location", ""), "italic")
-        for key, title in (("coursework", "Relevant Coursework"), ("skills", "Skills")):
-            entries = [e for e in resume.get(key) or [] if plain(e.get("entries"))]
-            if entries:
-                self._heading(title)
-                for entry in entries:
-                    self._labelled(entry.get("category", ""), entry["entries"])
-        if resume.get("experiences"):
-            self._heading("Experience")
-            for item in resume["experiences"]:
-                self._row([(plain(item.get("role")), "bold")], item.get("duration", ""), "bold")
-                if plain(item.get("company")) or plain(item.get("location")):
-                    self._row([(plain(item.get("company")), "italic")], item.get("location", ""), "italic")
-                self._bullets(item.get("bullets"))
-                self.y += 1 + self.spread / 4
-        if resume.get("projects"):
-            self._heading("Projects")
-            for item in resume["projects"]:
-                context = plain(item.get("context"))
-                self._paragraph([(plain(item.get("title")), "bold"), (f" — {context}" if context else "", "regular")], self.left, self.right - self.left, justify=False)
-                self._bullets(item.get("bullets"))
-                self.y += 1 + self.spread / 4
-        for key, title in (("patents_certifications", "Patents & Certifications"), ("pors_achievements", "Leadership & Achievements"), ("awards_medals", "Awards")):
-            if resume.get(key):
-                self._heading(title)
-                for item in resume[key]:
-                    label = plain(item.get("title"))
-                    if key == "patents_certifications" and plain(item.get("type")):
-                        label = f"{plain(item['type'])}, {label}"
-                    if plain(item.get("details")):
-                        self._labelled(label, item["details"])
+            def total() -> float:
+                return sum(self._measure(d, "regular", small) for d, _ in shown) + self._measure(gap, "regular", small) * (len(shown) - 1)
+            while total() > available and small > 7:
+                small -= 0.25
+            self.y += small * 1.3
+            x, baseline = start(total()), self.y - 1.5
+            for index, (data, url) in enumerate(shown):
+                if index:
+                    self._show(x, baseline, [(gap, "regular")], small, color=ink)
+                    x += self._measure(gap, "regular", small)
+                width = self._measure(data, "regular", small)
+                self._show(x, baseline, [(data, "regular")], small, color=ink or ((self.accent if any(self.accent) else LINK_COLOR) if url else None))
+                if url:
+                    self.links.append((0, x, baseline + 2, x + width, baseline - small * 0.8, url))
+                x += width
+        if band:
+            self.y += 12
+            self.sheets[0].insert(0, "%.3f %.3f %.3f rg 0 %.2f %.2f %.2f re f 0 0 0 rg" % (*self.accent, self.height - self.y, self.width, self.y))
+
+    def _build(self, content: Dict[str, Any]) -> None:
+        self._header(content)
+        full = self.right - self.left
+        for section in content["sections"]:
+            self._heading(section["title"])
+            for block in section["blocks"]:
+                if block["kind"] == "text":
+                    self._paragraph([(t, "bold" if b else "regular") for t, b in runs(block["text"])], self.left, full)
+                elif block["kind"] == "item":
+                    if plain(block["text"]):
+                        self._labelled(block["label"], block["text"])
                     else:
-                        self._paragraph([(label, "bold")], self.left + 13, self.right - self.left - 13, bullet=True)
+                        self._paragraph([(block["label"], "bold")], self.left + 13, full - 13, bullet=True)
+                else:
+                    title = [(block["title"], "bold"), (f" — {block['context']}" if block["context"] else "", "regular")]
+                    self._row(title, block["date"], "bold")
+                    if block["subtitle"] or block["place"]:
+                        self._row([(block["subtitle"], "italic")], block["place"], "italic")
+                    self._bullets(block["bullets"])
+                    if section["key"] != "education":
+                        self.y += 1 + self.spread / 4
 
     # -- output ----------------------------------------------------------
     @property
     def fill(self) -> float:
-        return self.used / self.height
+        return self.used / (self.height * self.max_pages)
+
+    @property
+    def page_count(self) -> int:
+        return len(self.sheets)
 
     def to_pdf(self, title: str = "Resume", author: str = "") -> bytes:
         def string(value: str) -> str:
             return "<FEFF" + value.encode("utf-16-be").hex().upper() + ">"
 
-        content = ("0 0 0 rg 0 0 0 RG\n" + "\n".join(self.ops)).encode("latin-1")
-        annotations = []
-        for x1, bottom, x2, top, url in self.links:
-            target = re.sub(r"([()\\])", r"\\\1", url.encode("ascii", "ignore").decode())
-            annotations.append(
-                f"<< /Type /Annot /Subtype /Link /Border [0 0 0] /Rect [{x1:.2f} {self.height - bottom:.2f} {x2:.2f} {self.height - top:.2f}] "
-                f"/A << /S /URI /URI ({target}) >> >>"
-            )
-        first_font = 5
-        fonts = " ".join(f"/{alias} {first_font + i} 0 R" for i, (alias, _) in enumerate(FONT_OBJECTS.values()))
+        count = len(self.sheets)
+        first_font, first_sheet = 3, 3 + len(FONT_ALIAS)
+        fonts = " ".join(f"/{alias} {first_font + i} 0 R" for i, alias in enumerate(FONT_ALIAS.values()))
         objects = [
             b"<< /Type /Catalog /Pages 2 0 R /Lang (en) >>",
-            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {self.width} {self.height}] /Contents 4 0 R "
-            f"/Resources << /Font << {fonts} >> >> /Annots [{' '.join(annotations)}] >>".encode("latin-1"),
-            b"<< /Length %d >>\nstream\n" % len(content) + content + b"\nendstream",
-            *(
-                f"<< /Type /Font /Subtype /Type1 /BaseFont /{name} /Encoding /WinAnsiEncoding >>".encode()
-                for _, name in FONT_OBJECTS.values()
-            ),
-            f"<< /Title {string(title)} /Author {string(author)} /Creator (jstMyRB) >>".encode(),
+            f"<< /Type /Pages /Kids [{' '.join(f'{first_sheet + 2 * i} 0 R' for i in range(count))}] /Count {count} >>".encode(),
+            *(f"<< /Type /Font /Subtype /Type1 /BaseFont /{FONT_NAMES[self.family][kind]} /Encoding /WinAnsiEncoding >>".encode() for kind in FONT_ALIAS),
         ]
+        for number, ops in enumerate(self.sheets):
+            content = ("0 0 0 rg 0 0 0 RG\n" + "\n".join(ops)).encode("latin-1")
+            annotations = []
+            for sheet, x1, bottom, x2, top, url in self.links:
+                if sheet == number:
+                    target = re.sub(r"([()\\])", r"\\\1", url.encode("ascii", "ignore").decode())
+                    annotations.append(
+                        f"<< /Type /Annot /Subtype /Link /Border [0 0 0] /Rect [{x1:.2f} {self.height - bottom:.2f} {x2:.2f} {self.height - top:.2f}] "
+                        f"/A << /S /URI /URI ({target}) >> >>"
+                    )
+            objects += [
+                f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {self.width} {self.height}] /Contents {first_sheet + 2 * number + 1} 0 R "
+                f"/Resources << /Font << {fonts} >> >> /Annots [{' '.join(annotations)}] >>".encode("latin-1"),
+                b"<< /Length %d >>\nstream\n" % len(content) + content + b"\nendstream",
+            ]
+        objects.append(f"<< /Title {string(title)} /Author {string(author)} /Creator (jstMyRB) >>".encode())
         out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
         offsets = []
         for number, body in enumerate(objects, 1):
@@ -321,7 +344,7 @@ class Page:
 
 
 def best_fit(resume: Dict[str, Any], paper: str = "a4", font_size: Optional[float] = None, line_height: Optional[float] = None) -> Page:
-    """Largest readable type that fits one page. If nothing fits, the smallest is returned (fill > 1)."""
+    """Largest readable type that fits the allowed pages. If nothing fits, the smallest is returned (fill > 1)."""
     if font_size and line_height:
         return Page(resume, font_size, line_height, paper)
     steps = round((MAX_FONT - MIN_FONT) * 10)
@@ -336,7 +359,7 @@ def best_fit(resume: Dict[str, Any], paper: str = "a4", font_size: Optional[floa
                         if looser > leading and trial.fill <= 1:
                             page, leading = trial, looser
                             break
-                    room = (page.height - page.used) / max(1, page.sections * 1.6)
+                    room = (page.height * page.max_pages - page.used) / max(1, page.sections * 1.6)
                     trial = Page(resume, size, leading, paper, spread=min(6.0, room))
                     page = trial if trial.fill <= 1 else page
                 return page

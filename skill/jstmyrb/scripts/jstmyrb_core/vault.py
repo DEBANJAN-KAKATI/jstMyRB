@@ -7,8 +7,9 @@ from typing import Any, Dict, List, Tuple
 
 from .text import plain, slug
 
-LIST_SECTIONS = ("education", "experiences", "projects", "patents_certifications", "pors_achievements", "awards_medals")
+LIST_SECTIONS = ("education", "experiences", "projects", "patents_certifications", "pors_achievements", "awards_medals", "other")
 DICT_SECTIONS = ("personal_info", "skills", "coursework")
+# "other" holds the person's own sections: {"section": "Languages", "title": "Spanish", "details": "Fluent"}.
 PLACEHOLDER = re.compile(
     r"^(your (?:full )?name|your\.email@|city, (?:state|country)|university / institute|project title|"
     r"job title|company name|degree, field|start\s*[–-]\s*end)|yourprofile|yourusername|@example\.(?:com|org)$",

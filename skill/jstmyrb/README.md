@@ -24,7 +24,9 @@ The PDF is written to `resume-output/`.
 
 - Ranks your experience and projects against the job.
 - Fits the result on exactly one A4 or US Letter page, and says what it cut.
-- Writes a PDF with real, selectable text, plus an HTML version you can edit.
+- Writes a PDF with real, selectable text and an HTML version you can edit. Word, plain text, Markdown and JSON Resume on request.
+- Offers five templates, your own accent color, and sections you can rename, reorder or add.
+- Allows two pages when you ask for them.
 - Refuses rewritten bullets that contain figures you never provided.
 - Scores the result with a published checklist, not a black box.
 

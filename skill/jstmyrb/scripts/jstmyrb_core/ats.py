@@ -6,6 +6,7 @@ system: those vendors do not publish one.
 from typing import Any, Dict, List, Optional
 
 from .critic import has_metric, has_strong_verb, weak_opener
+from .document import visible
 from .text import contains_term, plain
 
 MAX_POINTS = {"keywords": 35, "metrics": 25, "action_verbs": 20, "formatting": 20}
@@ -27,15 +28,17 @@ def _skill_text(skills: Any) -> List[str]:
 
 def resume_text(resume: Dict[str, Any]) -> str:
     """All visible text of a tailored resume, for keyword checks."""
-    parts = [resume.get("summary", ""), *_skill_text(resume.get("skills")), *_skill_text(resume.get("coursework"))]
-    for section in ("education", "experiences", "projects", "patents_certifications", "pors_achievements", "awards_medals"):
+    resume = visible(resume)
+    parts = [resume.get("summary", ""), resume.get("headline", ""), *_skill_text(resume.get("skills")), *_skill_text(resume.get("coursework"))]
+    for section in ("education", "experiences", "projects", "patents_certifications", "pors_achievements", "awards_medals", "other"):
         for item in resume.get(section) or []:
-            parts += [item.get(k, "") for k in ("institution", "degree", "role", "company", "title", "context", "type", "details")]
+            parts += [item.get(k, "") for k in ("institution", "degree", "role", "company", "title", "context", "type", "details", "section")]
             parts += item.get("bullets") or []
     return " . ".join(plain(p) for p in parts if p)
 
 
 def score(resume: Dict[str, Any], keywords: Optional[List[str]] = None) -> Dict[str, Any]:
+    resume = visible(resume)
     info = resume.get("personal_info") or {}
     bullets = [b for s in ("experiences", "projects") for item in resume.get(s) or [] for b in item.get("bullets") or [] if plain(b)]
     suggestions: List[str] = []

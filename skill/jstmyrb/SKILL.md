@@ -2,7 +2,7 @@
 name: jstmyrb
 description: Builds a tailored one-page resume as a PDF from the user's own career history, kept in a local JSON file. Use when the user asks to build, tailor, shorten or update a resume or CV, fit a resume on one page, match their experience to a job description, check resume keywords or ATS readiness, or rewrite resume bullets in the XYZ format. Do not use for cover letters, job searching, LinkedIn posts or interview preparation.
 summary: Tailor a one-page resume PDF to any job from a career vault on your own machine. Ranks your work against the job, fits the page exactly, scores the result and refuses figures that are not in your history.
-version: 1.0.0
+version: 1.1.0
 license: MIT
 author: Debanjan Kakati
 tags:
@@ -52,7 +52,7 @@ Look for `career_vault.json` in the working folder. If it exists, go to step 2.
 python3 SKILL_DIR/scripts/jstmyrb.py init
 ```
 
-Then fill it in from what the user has: an old resume, a profile export, project notes, or a short conversation. Read `references/vault-format.md` before you write to it. Record everything worth keeping, not just what suits this job, with up to three bullets per entry, strongest first.
+If they have a JSON Resume file (jsonresume.org), `import FILE` turns it into a vault. Otherwise fill the vault in from what the user has: an old resume, a profile export, project notes, or a short conversation. Read `references/vault-format.md` before you write to it. Record everything worth keeping, not just what suits this job, with up to three bullets per entry, strongest first.
 
 If the user only wants to try the tool, use `init --sample`, which creates a fictional person.
 
@@ -84,7 +84,7 @@ For the best result, write `plan.json` with your selection and any rewritten bul
 }
 ```
 
-Every field is optional, and so is the plan: without one, the script chooses by rank. All fields are described in `references/commands.md`.
+A plan can also set a headline, a summary and the look: template, color, section order and headings. Every field is optional, and so is the plan: without one, the script chooses by rank. All fields are described in `references/commands.md`.
 
 ### 4. Build
 
@@ -109,6 +109,11 @@ If it reports figures that are not in the vault, you wrote a number the user nev
 | Feedback on bullets | `critique --bullet "..."`, or `critique` for the whole vault |
 | A score for a built resume | `score resume-output/NAME.json --jd job.txt` |
 | US Letter paper | Add `--paper letter` to `build` |
+| A different look | Add `--template` with `classic`, `modern`, `executive`, `minimal` or `banner`, and `--accent "#1746d1"` if they want a color |
+| Two pages | Add `--pages 2` to `build`. Suggest it only for long careers or academic CVs. |
+| A Word file, plain text for a web form, Markdown or JSON Resume | Add `--format docx`, `txt`, `md` or `jsonresume` to `build` |
+| A section of their own, such as Languages or Publications | Add entries to `other` in the vault |
+| Sections renamed, reordered or hidden | Use `style` in the plan |
 | Nothing cut automatically | Add `--no-trim` to `build`; it stops and says how much is over |
 | Small wording changes at the end | Open the HTML file, choose "Edit text", then "Print or save PDF" |
 
@@ -116,5 +121,5 @@ If it reports figures that are not in the vault, you wrote a number the user nev
 
 - **"No vault at ..."**: run `init`, or pass `--vault PATH`.
 - **"not valid JSON"**: go to the line and column given. It is usually a missing comma or quote.
-- **"longer than one page"**: this only happens when the plan pins too much or `--no-trim` is set. Lower some tiers or remove entries.
+- **"longer than one page"** or two: this only happens when the plan pins too much or `--no-trim` is set. Lower some tiers or remove entries.
 - **Characters left out of the PDF**: the PDF uses a standard Western font. For other scripts, use the HTML file and print it to PDF.

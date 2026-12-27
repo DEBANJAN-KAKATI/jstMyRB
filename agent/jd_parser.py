@@ -52,7 +52,7 @@ Return JSON:
     def compute_gap_analysis(self, parsed_jd: Dict[str, Any], profile: Dict[str, Any]) -> Dict[str, Any]:
         """Which of the job's skills appear anywhere in the vault."""
         parts = [f"{group} {', '.join(map(str, entries))}" for key in ("skills", "coursework") for group, entries in (profile.get(key) or {}).items()]
-        for section in ("experiences", "projects", "patents_certifications", "pors_achievements", "awards_medals"):
+        for section in ("experiences", "projects", "patents_certifications", "pors_achievements", "awards_medals", "other"):
             parts += [matching.item_text(item) for item in profile.get(section) or []]
         vault_text = " . ".join(parts)
         wanted = list(dict.fromkeys(parsed_jd.get("hard_skills", [])))

@@ -23,10 +23,12 @@ CREATE TABLE IF NOT EXISTS api_usage_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT, provider TEXT NOT NULL, model TEXT NOT NULL, tokens_in INTEGER DEFAULT 0, tokens_out INTEGER DEFAULT 0,
     estimated_cost_usd REAL DEFAULT 0.0, purpose TEXT, timestamp TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS ai_cache (cache_key TEXT PRIMARY KEY, response_json TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS saved_resumes (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, state_json TEXT NOT NULL, summary_json TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
 """
 # Columns added after the first release; older databases get them on start.
-ADDED_COLUMNS = {"job_applications": {"resume_json": "TEXT", "furthest_stage": "TEXT"}}
-APPLICATION_FIELDS = ("company", "role", "stage", "jd_snapshot", "cover_letter_text", "ats_score", "notes", "next_action_date", "resume_json", "furthest_stage")
+ADDED_COLUMNS = {"job_applications": {"resume_json": "TEXT", "furthest_stage": "TEXT", "job_url": "TEXT"}}
+APPLICATION_FIELDS = ("company", "role", "stage", "jd_snapshot", "cover_letter_text", "ats_score", "notes", "next_action_date", "resume_json", "furthest_stage", "job_url")
 
 
 def _now() -> str:
@@ -116,6 +118,54 @@ class Database:
     def delete_application(self, app_id: str) -> bool:
         with self._connect() as conn:
             return conn.execute("DELETE FROM job_applications WHERE id = ?", (app_id,)).rowcount > 0
+
+    # -- saved resumes -------------------------------------------------------
+    def get_resumes(self) -> List[Dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT id, name, summary_json, created_at, updated_at FROM saved_resumes ORDER BY updated_at DESC, rowid DESC").fetchall()
+        return [{**json.loads(row["summary_json"]), **{k: row[k] for k in ("id", "name", "created_at", "updated_at")}} for row in rows]
+
+    def get_resume(self, resume_id: str) -> Optional[Dict[str, Any]]:
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM saved_resumes WHERE id = ?", (resume_id,)).fetchone()
+        return {"id": row["id"], "name": row["name"], "state": json.loads(row["state_json"]), "summary": json.loads(row["summary_json"])} if row else None
+
+    def save_resume(self, name: str, state: Dict[str, Any], summary: Dict[str, Any], resume_id: Optional[str] = None) -> str:
+        now, values = _now(), (name, json.dumps(state, ensure_ascii=False), json.dumps(summary, ensure_ascii=False))
+        with self._connect() as conn:
+            if resume_id and conn.execute("UPDATE saved_resumes SET name = ?, state_json = ?, summary_json = ?, updated_at = ? WHERE id = ?", (*values, now, resume_id)).rowcount:
+                return resume_id
+            resume_id = f"res_{uuid.uuid4().hex[:12]}"
+            conn.execute("INSERT INTO saved_resumes (id, name, state_json, summary_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)", (resume_id, *values, now, now))
+        return resume_id
+
+    def delete_resume(self, resume_id: str) -> bool:
+        with self._connect() as conn:
+            return conn.execute("DELETE FROM saved_resumes WHERE id = ?", (resume_id,)).rowcount > 0
+
+    # -- full backup -----------------------------------------------------------
+    def export_work(self) -> Dict[str, List[Dict[str, Any]]]:
+        return {"applications": self.get_applications(), "resumes": [r for r in (self.get_resume(row["id"]) for row in self.get_resumes()) if r]}
+
+    def restore_work(self, data: Dict[str, Any]) -> Dict[str, int]:
+        """Bring back applications and saved resumes from a backup. What is already here is never overwritten."""
+        added = {"applications": 0, "resumes": 0}
+        columns = ("id", "created_at", "updated_at", *APPLICATION_FIELDS)
+        with self._connect() as conn:
+            for row in data.get("applications") or []:
+                if isinstance(row, dict) and all(isinstance(row.get(k), str) and row[k] for k in ("id", "company", "role", "stage")):
+                    values = {k: row[k] for k in columns if isinstance(row.get(k), (str, int, float))}
+                    values.setdefault("created_at", _now())
+                    values.setdefault("updated_at", _now())
+                    added["applications"] += conn.execute(
+                        f"INSERT OR IGNORE INTO job_applications ({', '.join(values)}) VALUES ({', '.join('?' * len(values))})", tuple(values.values())).rowcount
+            for row in data.get("resumes") or []:
+                if isinstance(row, dict) and isinstance(row.get("id"), str) and isinstance(row.get("name"), str) and isinstance(row.get("state"), dict):
+                    summary = row.get("summary") if isinstance(row.get("summary"), dict) else {}
+                    added["resumes"] += conn.execute(
+                        "INSERT OR IGNORE INTO saved_resumes (id, name, state_json, summary_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+                        (row["id"], row["name"], json.dumps(row["state"], ensure_ascii=False), json.dumps(summary, ensure_ascii=False), _now(), _now())).rowcount
+        return added
 
     # -- AI usage and cache -------------------------------------------------
     def log_api_usage(self, provider: str, model: str, tokens_in: int, tokens_out: int, purpose: str = "") -> None:

@@ -53,7 +53,7 @@ class CoverLetterAgent:
         return {"html": page, "source": source, "note": note}
 
     def _with_ai(self, company: str, role: str, job_text: str, profile: Dict[str, Any]):
-        facts = {key: profile[key] for key in ("education", "skills", "experiences", "projects", "patents_certifications", "pors_achievements", "awards_medals")}
+        facts = {key: profile[key] for key in ("education", "skills", "experiences", "projects", "patents_certifications", "pors_achievements", "awards_medals", "other")}
         for section in ("experiences", "projects"):
             facts[section] = [{k: item.get(k) for k in ("role", "company", "duration", "title", "context", "bullets") if item.get(k)} for item in facts[section]]
         source = json.dumps(facts, ensure_ascii=False)

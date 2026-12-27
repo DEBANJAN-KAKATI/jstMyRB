@@ -4,7 +4,7 @@ You upload the **skill**, not the web app. Everything is ready in this folder:
 
 | File | Use |
 | --- | --- |
-| `release/jstmyrb-1.0.0.zip` | The file to upload. Do not unzip or rename its contents. |
+| `release/jstmyrb-1.1.0.zip` | The file to upload. Do not unzip or rename its contents. |
 | `listing/logo.png` | Logo, 512 × 512 |
 | `listing/1-…png`, `2-…png`, `3-…png` | Screenshots |
 
@@ -17,7 +17,7 @@ Agensi's pages could not be opened while this guide was written. The steps come 
 3. **Turn on Creator Mode**: Dashboard, Settings, Creator Mode.
 4. **Fill in your creator profile.** Put the GitHub repository link here. It is the only place it may appear, because listings cannot link to other websites.
 5. **Open the submission form**: agensi.io/sell, or "Submit a Skill" in the creator dashboard.
-6. **Upload** `release/jstmyrb-1.0.0.zip`. Name, summary, tags, keywords and use cases may fill in by themselves.
+6. **Upload** `release/jstmyrb-1.1.0.zip`. Name, summary, tags, keywords and use cases may fill in by themselves.
 7. **Check or paste the fields** from the next section.
 8. **Price: Free.** You do not need Stripe or payout details for a free listing.
 9. **Tools: select none.** The skill needs none, and Agensi's paid tools would by default spend the buyer's credit without asking.
@@ -50,6 +50,7 @@ What it does
 - Keeps a career vault: a JSON file on your computer with every role, project and skill, each with up to three bullets.
 - Ranks your experience and projects against a job description with BM25 and shows which of the job's keywords you are missing.
 - Builds a one-page resume as a PDF with selectable text, plus an HTML version you can edit. It chooses the type size and the number of bullets so the page is full but never spills over, and tells you what it cut.
+- Offers five templates, your own accent color, custom sections and an optional second page. Also writes Word, plain text, Markdown and JSON Resume files.
 - Checks bullets against the XYZ pattern: what you did, the result, and how.
 - Scores the resume with a transparent checklist. Real applicant tracking systems do not publish their scores, so treat it as advice.
 
@@ -98,7 +99,11 @@ Rewrite weak bullets without inventing numbers
 
 **Compatibility, if asked**: any agent that reads SKILL.md and can run Python 3.8+. Windows, macOS and Linux. No API keys, no network access.
 
-**What changed in this version**: `First release.`
+**What changed in this version**: `First release.` If you already uploaded 1.0.0, add 1.1.0 as a new version of the same listing and use:
+
+```
+Five templates with your own accent color, optional two-page resumes, Word, plain text, Markdown and JSON Resume export, JSON Resume import, custom sections, and control over section order and headings.
+```
 
 ## What Joeri agreed to
 

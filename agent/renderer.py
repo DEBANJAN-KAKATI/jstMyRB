@@ -2,7 +2,7 @@
 import os
 from typing import Any, Dict, List, Optional
 
-from agent.skill_core import layout, text, webpage
+from agent.skill_core import document, exports, layout, text, webpage
 from path_utils import get_writable_dir
 
 _LATEX = {
@@ -46,82 +46,76 @@ class ResumeRenderer:
         name = text.plain((resume.get("personal_info") or {}).get("name"))
         return page.to_pdf(title=f"{name} - Resume" if name else "Resume", author=name)
 
-    def render_latex(self, resume: Dict[str, Any], font_size: float = 10, paper: str = "a4") -> str:
-        size = min((9, 10, 11), key=lambda option: abs(option - font_size))
-        info = resume.get("personal_info") or {}
-        email = text.plain(info.get("email"))
-        contact = [latex_link(f"mailto:{email}", email)] if email else []
-        contact += [latex_text(info[key]) for key in ("phone", "location") if text.plain(info.get(key))]
-        contact += [latex_link(layout.safe_url(info.get(key)), label) for key, label in (("linkedin", "LinkedIn"), ("github", "GitHub"), ("website", "Portfolio")) if layout.safe_url(info.get(key))]
+    def render_docx(self, resume: Dict[str, Any], page: layout.Page, paper: str = "a4") -> bytes:
+        return exports.to_docx(resume, page.font_size, page.line_height, paper)
+
+    def render_latex(self, resume: Dict[str, Any], font_size: float = 10, paper: str = "a4", line_height: float = 1.15) -> str:
+        style, content = document.style_of(resume), document.outline(resume)
+        leading = font_size * line_height * 0.97  # LaTeX adds a little space of its own around lists
+        centered, band, sans = style["align"] == "center", style["band"], style["font"] == "sans"
+        contact = [latex_link(layout.safe_url(link), label) if link else latex_text(label) for label, link in content["contact"] if link == "" or layout.safe_url(link)]
+        title_format = r"\centering" if style["heading"] == "centered" else ""
         tex = [
-            rf"\documentclass[{size}pt,{'a4paper' if paper == 'a4' else 'letterpaper'}]{{extarticle}}",
+            rf"\documentclass[10pt,{'a4paper' if paper == 'a4' else 'letterpaper'}]{{extarticle}}",
             r"\usepackage[T1]{fontenc}",
             r"\usepackage[utf8]{inputenc}",
             r"\usepackage{textcomp}",
             r"\usepackage[margin=0.42in]{geometry}",
-            r"\usepackage{mathptmx}",
+            *([r"\usepackage[scaled=0.92]{helvet}", r"\renewcommand{\familydefault}{\sfdefault}"] if sans else [r"\usepackage{mathptmx}"]),
             r"\usepackage{enumitem}",
             r"\usepackage{titlesec}",
             r"\usepackage{xcolor}",
-            r"\usepackage[colorlinks=true,urlcolor=blue]{hyperref}",
+            rf"\definecolor{{accent}}{{HTML}}{{{style['accent'][1:].upper()}}}",
+            rf"\usepackage[colorlinks=true,urlcolor={'white' if band else 'blue' if style['accent'] == '#000000' else 'accent'}]{{hyperref}}",
             r"\pagestyle{empty}",
             r"\setlength{\parindent}{0pt}",
             r"\setlist[itemize]{leftmargin=*, nosep, topsep=1pt, itemsep=1pt}",
-            r"\titleformat{\section}{\normalsize\bfseries\uppercase}{}{0em}{}[\titlerule]",
-            r"\titlespacing*{\section}{0pt}{5pt}{2pt}",
+            rf"\titleformat{{\section}}{{\normalsize\bfseries\color{{accent}}{title_format}\uppercase}}{{}}{{0em}}{{}}" + ("" if style["heading"] == "plain" else r"[\titlerule]"),
+            r"\titlespacing*{\section}{0pt}{4pt}{3pt}",
+            rf"\renewcommand{{\normalsize}}{{\fontsize{{{font_size:g}}}{{{leading:.2f}}}\selectfont}}",
             r"\begin{document}",
-            r"\begin{center}",
-            rf"  {{\LARGE \textbf{{{latex_text(info.get('name'))}}}}}" + (r" \\ \vspace{2pt}" if contact else ""),
+            r"\normalsize",
         ]
+        header = [rf"{{\LARGE \textbf{{{latex_text(content['name'])}}}}}"]
+        if centered:
+            header[0] = rf"\textcolor{{accent}}{{{header[0]}}}"
+        if content["headline"]:
+            header.append(latex_text(content["headline"]))
         if contact:
-            tex.append("  " + r" \textbar{} ".join(contact))
-        tex += [r"\end{center}", r"\vspace{-6pt}"]
+            header.append(r" \textbar{} ".join(contact))
+        lines = " \\\\\n".join(f"  {line}" for line in header)
+        if band:
+            tex += [r"\noindent\colorbox{accent}{\begin{minipage}{\dimexpr\textwidth-2\fboxsep}\color{white}\vspace{4pt}", lines, r"\vspace{4pt}\end{minipage}}"]
+        elif centered:
+            tex += [r"\begin{center}", lines, r"\end{center}", r"\vspace{-6pt}"]
+        else:
+            tex += [r"{\color{accent}", header[0] + r"}\par", *(line + r"\par" for line in header[1:])]
 
-        def section(title: str) -> None:
-            tex.extend(["", rf"\section{{{title}}}"])
+        def items(rows: List[str]) -> None:
+            if rows:  # an empty itemize is a LaTeX error
+                tex.extend([r"\begin{itemize}", *(rf"  \item {row}" for row in rows), r"\end{itemize}"])
 
-        def items(lines: List[str]) -> None:
-            if lines:  # an empty itemize is a LaTeX error
-                tex.extend([r"\begin{itemize}", *(rf"  \item {line}" for line in lines), r"\end{itemize}"])
+        def row(left: str, right: str, kind: str) -> str:
+            return rf"\{kind}{{{left}}}" + (rf" \hfill \{kind}{{{right}}}" if right else "")
 
-        def row(left: str, right: str, style: str) -> str:
-            return rf"\{style}{{{left}}}" + (rf" \hfill \{style}{{{right}}}" if right else "")
-
-        if text.plain(resume.get("summary")):
-            section("Summary")
-            tex.append(latex_rich(resume["summary"]))
-        if resume.get("education"):
-            section("Education")
-            for item in resume["education"]:
-                detail = " | ".join(filter(None, [text.plain(item.get("degree")), text.grade_label(item.get("gpa"))]))
-                tex.append(row(latex_text(item.get("institution")), latex_text(item.get("duration")), "textbf") + r"\par")
-                if detail or text.plain(item.get("location")):
-                    tex.append(row(latex_text(detail), latex_text(item.get("location")), "textit") + r"\par")
-        for key, title in (("coursework", "Relevant Coursework"), ("skills", "Skills")):
-            rows = [e for e in resume.get(key) or [] if text.plain(e.get("entries"))]
-            if rows:
-                section(title)
-                items([rf"\textbf{{{latex_text(e.get('category'))}:}} {latex_rich(e['entries'])}" for e in rows])
-        if resume.get("experiences"):
-            section("Experience")
-            for item in resume["experiences"]:
-                tex.append(row(latex_text(item.get("role")), latex_text(item.get("duration")), "textbf") + r"\par")
-                tex.append(row(latex_text(item.get("company")), latex_text(item.get("location")), "textit") + r"\par")
-                items([latex_rich(b) for b in item.get("bullets") or [] if text.plain(b)])
-        if resume.get("projects"):
-            section("Projects")
-            for item in resume["projects"]:
-                context = f" --- {latex_text(item['context'])}" if text.plain(item.get("context")) else ""
-                tex.append(rf"\textbf{{{latex_text(item.get('title'))}}}{context}\par")
-                items([latex_rich(b) for b in item.get("bullets") or [] if text.plain(b)])
-        for key, title in (("patents_certifications", r"Patents \& Certifications"), ("pors_achievements", r"Leadership \& Achievements"), ("awards_medals", "Awards")):
-            if resume.get(key):
-                section(title)
-                lines = []
-                for item in resume[key]:
-                    name = ", ".join(filter(None, [latex_text(item.get("type")) if key == "patents_certifications" else "", latex_text(item.get("title"))]))
-                    lines.append(rf"\textbf{{{name}:}} {latex_rich(item['details'])}" if text.plain(item.get("details")) else rf"\textbf{{{name}}}")
-                items(lines)
+        for section in content["sections"]:
+            tex += ["", rf"\section{{{latex_text(section['title'])}}}"]
+            labelled = []
+            for block in section["blocks"]:
+                if block["kind"] == "text":
+                    tex.append(latex_rich(block["text"]))
+                elif block["kind"] == "item":
+                    colon = ":" if block["label"] and text.plain(block["text"]) else ""
+                    # A row that starts with "[" would be read as the \item option.
+                    labelled.append(rf"\textbf{{{latex_text(block['label'])}{colon}}} {latex_rich(block['text'])}".rstrip())
+                else:
+                    context = f" --- {latex_text(block['context'])}" if block["context"] else ""
+                    first = row(latex_text(block["title"]), latex_text(block["date"]), "textbf")
+                    tex.append((rf"\textbf{{{latex_text(block['title'])}}}{context}" if context else first) + r"\par")
+                    if block["subtitle"] or block["place"]:
+                        tex.append(row(latex_text(block["subtitle"]), latex_text(block["place"]), "textit") + r"\par")
+                    items(["{}" + latex_rich(b) for b in block["bullets"]])
+            items(labelled)
         tex += ["", r"\end{document}", ""]
         return "\n".join(tex)
 
@@ -130,7 +124,7 @@ class ResumeRenderer:
         os.makedirs(self.output_dir, exist_ok=True)
         page = self.page(resume, paper=paper)
         contents = {"pdf": self.render_pdf(resume, page), "html": self.render_html(resume, page, paper).encode("utf-8"),
-                    "tex": self.render_latex(resume, page.font_size, paper).encode("utf-8")}
+                    "tex": self.render_latex(resume, page.font_size, paper, page.line_height).encode("utf-8")}
         paths = {}
         for kind, data in contents.items():
             paths[kind] = os.path.join(self.output_dir, f"{prefix}.{kind}")
